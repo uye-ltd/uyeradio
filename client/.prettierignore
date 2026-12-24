@@ -7,3 +7,4 @@ test-results/
 *.d.css.ts
 plop/**/*.hbs
 openapi/openapi.json
+tests/design/baseline.json

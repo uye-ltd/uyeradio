@@ -26,6 +26,7 @@
     "test:fast": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:design": "playwright test -c playwright.design.config.ts",
     "api:export": "uv run --project ../server python -m app.openapi openapi/openapi.json",
     "api:generate": "pnpm api:export && openapi-ts && prettier --write src/shared/api/generated",
     "api:check": "tsx scripts/check-api-client.ts",

@@ -119,6 +119,7 @@ export default defineConfig(
             'plopfile.ts',
             'scripts/**',
             'tests/e2e/**',
+            'tests/design/*.spec.ts',
           ],
         },
       ],

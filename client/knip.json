@@ -3,6 +3,7 @@
   "entry": [
     "tests/{unit,scripts}/**/*.test.{ts,tsx}",
     "tests/e2e/**/*.spec.ts",
+    "tests/design/main.tsx",
     "scripts/*.ts",
     "*.config.{ts,mjs}",
     "tests/support/index.ts"

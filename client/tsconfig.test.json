@@ -8,6 +8,12 @@
     "paths": { "@/*": ["./src/*"], "@tests/*": ["./tests/*"] }
   },
   "references": [{ "path": "./tsconfig.app.json" }],
-  "include": ["tests/unit", "tests/support", "src/shared/config/global.d.ts"],
+  "include": [
+    "tests/unit",
+    "tests/support",
+    "tests/design/*.tsx",
+    "tests/design/sample.ts",
+    "src/shared/config/global.d.ts"
+  ],
   "exclude": []
 }

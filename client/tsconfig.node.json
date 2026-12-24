@@ -15,6 +15,7 @@
     "plopfile.ts",
     "scripts",
     "tests/scripts",
-    "tests/e2e"
+    "tests/e2e",
+    "tests/design/compare.spec.ts"
   ]
 }
