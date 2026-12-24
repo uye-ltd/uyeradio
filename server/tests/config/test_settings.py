@@ -6,6 +6,7 @@ from typing import Annotated, Final
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.api.dependencies.config import get_config
 from app.api.dependencies.database import get_database
@@ -128,3 +129,11 @@ def test_secrets_stay_out_of_reprs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("UYERADIO_STREAM_SECRET", "hunter2")
 
     assert "hunter2" not in repr(load_settings())
+
+
+def test_startup_errors_do_not_print_values() -> None:
+    with pytest.raises(ValueError, match="UYERADIO_DEV_USER") as error:
+        Settings(environment="production", dev_user="demo", stream_secret=SecretStr("hunter2"))
+
+    assert "input_value" not in str(error.value)
+    assert "demo" not in str(error.value)

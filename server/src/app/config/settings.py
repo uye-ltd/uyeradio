@@ -79,6 +79,8 @@ class Settings(BaseSettings):
         env_file=".env",
         env_nested_delimiter="__",
         extra="ignore",
+        # A startup error must not print the values, which include secrets.
+        hide_input_in_errors=True,
     )
 
     name: str = Field(default="uyeradio", description="OpenAPI title and telemetry service name")
