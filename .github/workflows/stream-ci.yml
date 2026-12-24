@@ -9,6 +9,7 @@ on:
       - 'channels/**'
       - 'scripts/**'
       - 'compose.yaml'
+      - 'compose.dev.yaml'
       - 'server/**'
       - 'client/**'
       - '.github/workflows/stream-ci.yml'
