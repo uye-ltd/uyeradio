@@ -1,0 +1,61 @@
+# The Icecast and Liquidsoap images, and the whole stack of compose.yaml.
+name: Stream CI
+
+# A push to main runs this through deploy.yml.
+on:
+  pull_request:
+    paths:
+      - 'stream/**'
+      - 'channels/**'
+      - 'scripts/**'
+      - 'compose.yaml'
+      - 'server/**'
+      - 'client/**'
+      - '.github/workflows/stream-ci.yml'
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-stream-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: false
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      # Builds both images and streams short tones through them.
+      - run: uv run --no-project --python 3.14 stream/test_stream.py
+      - run: docker build --tag uyeradio-icecast:ci stream/icecast
+      - run: docker build --tag uyeradio-liquidsoap:ci stream/liquidsoap
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: uyeradio-icecast:ci
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: uyeradio-liquidsoap:ci
+          exit-code: '1'
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: false
+      - run: docker compose --file compose.yaml config --quiet
+      - run: docker compose --file compose.dev.yaml config --quiet
+      - run: uv run --no-project --python 3.14 scripts/smoke_test.py

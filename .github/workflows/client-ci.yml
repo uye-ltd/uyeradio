@@ -1,17 +1,15 @@
 name: Client CI
 
+# A push to main runs this through deploy.yml.
 on:
-  push:
-    branches: [main]
-    paths: &paths
-      # The server exports the OpenAPI schema that `pnpm api:check` compares.
+  pull_request:
+    # The server exports the OpenAPI schema that `pnpm api:check` compares.
+    paths:
       - 'client/**'
       - 'server/src/**'
       - 'server/pyproject.toml'
       - 'server/uv.lock'
       - '.github/workflows/client-ci.yml'
-  pull_request:
-    paths: *paths
   workflow_call:
 
 permissions:

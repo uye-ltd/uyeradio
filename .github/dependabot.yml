@@ -27,7 +27,7 @@ updates:
         dependency-type: development
 
   - package-ecosystem: docker
-    directories: [/server, /client]
+    directories: [/server, /client, /stream/icecast, /stream/liquidsoap]
     schedule:
       interval: weekly
 
