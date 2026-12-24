@@ -88,11 +88,15 @@ Set the uye-gate variables of the site together: an incomplete site stops uye-ga
 
 Keep the original `Host` and overwrite the `X-Forwarded-*` headers. Do not route `/internal/`, `/metrics`, `/live` or `/ready` to uye-gate or to the server; the client answers 404 for them.
 
+Serve HTTP/2: each tab holds two long connections, the stream and the events, and over HTTP/1.1 a browser opens only six per host.
+
 The client image sends the Content Security Policy and the other security headers ([client/nginx](../client/nginx/security-headers.conf.template)). The edge adds HSTS and `X-Request-ID` and no CSP of its own: two policies would both apply.
 
 Prometheus scrapes `http://uyeradio-server:8020/metrics` on the internal network.
 
 ## Merge order
+
+The site opens only after registration is open: its `sign_up` button is always visible and leads to an error page of Keycloak until then. Step 7 therefore comes last, and nothing links to `radio.uye.rocks` before it.
 
 | Step | Repository and branch | Status |
 | --- | --- | --- |
@@ -101,8 +105,8 @@ Prometheus scrapes `http://uyeradio-server:8020/metrics` on the internal network
 | 3 | uye-gate `feat/register`: `GET /auth/register` | not merged |
 | 4 | uyeradio `main`: the first push builds the images | not pushed |
 | 5 | infra-ansible `feat/uyeradio`: manifests, networks, volumes, secrets, the site in uye-gate | not written yet |
-| 6 | infra-edge `feat/uyeradio-site`: `radio.uye.rocks` | not written yet |
-| later | infra-keycloak `feat/open-registration` | not merged, see [Open registration](#open-registration) |
+| 6 | infra-keycloak `feat/open-registration` | not merged, see [Open registration](#open-registration) |
+| 7 | infra-edge `feat/uyeradio-site`: `radio.uye.rocks` | not written yet |
 
 ## First deploy
 
@@ -112,9 +116,10 @@ Prometheus scrapes `http://uyeradio-server:8020/metrics` on the internal network
 4. Merge uye-gate and release it.
 5. Push uyeradio `main` and wait for the four images.
 6. Merge infra-ansible and run its playbook. It puts the channel list and a rules file containing `{}` on the host.
-7. Point the DNS of `radio.uye.rocks` at the server, then merge infra-edge.
-8. [Import the avatars](#avatar-library).
-9. Check: both channels play (the fallback chord until the music is connected), `https://radio.uye.rocks/api/v1/public/channels` lists two channels, sign in works, `/internal/tracks`, `/ready` and `/stream/status-json.xsl` answer 404.
+7. [Import the avatars](#avatar-library).
+8. [Open registration](#open-registration).
+9. Point the DNS of `radio.uye.rocks` at the server, then merge infra-edge. This opens the site.
+10. Check: both channels play (the fallback chord until the music is connected), `https://radio.uye.rocks/api/v1/public/channels` lists two channels, registration and sign in work, `/internal/tracks`, `/ready` and `/stream/status-json.xsl` answer 404.
 
 ## Connect the music
 
@@ -154,12 +159,12 @@ New accounts get three random pictures; with an empty library they show a grey s
 
 ## Open registration
 
-`sign_up` leads to Keycloak, which refuses it while registration is closed. Before merging infra-keycloak `feat/open-registration`, which opens the whole realm `uye` and not only the radio:
+Registration opens before the site does ([Merge order](#merge-order)). Before merging infra-keycloak `feat/open-registration`, which opens the whole realm `uye` and not only the radio:
 
 1. Create the Turnstile keys ([README "Credentials"](../README.md#turnstile)) and give the config job both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. The job refuses to open registration without them.
 2. Publish the privacy page `https://lexikon.uye.rocks/privacy`, which the registration form links to.
 
-Until then, new listeners need an account from an administrator. Accounts of uyepress and Lexikon work and are asked for a name at their first login.
+Accounts of uyepress and Lexikon work and are asked for a name at their first login.
 
 ## Backup
 
