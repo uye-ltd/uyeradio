@@ -2,6 +2,7 @@
 # Generates short demo tracks and a playlist for every channel. Needs ffmpeg.
 # Usage: demo-music.sh CHANNELS_JSON MUSIC_DIR PLAYLISTS_DIR
 # Playlists use /music, the path of MUSIC_DIR in the containers. Existing tracks are kept.
+# DEMO_SECONDS is the length of new tracks, 60 by default.
 set -eu
 
 channels_file=$1
@@ -22,7 +23,7 @@ make_track() {
       -frames:v 1 "$work_dir/cover.jpg"
     set -- -i "$work_dir/cover.jpg" -map 0:a -map 1:v -c:v copy -disposition:v attached_pic "$@"
   fi
-  ffmpeg -nostdin -v error -y -f lavfi -i "aevalsrc=$left|$right:duration=60:sample_rate=44100" \
+  ffmpeg -nostdin -v error -y -f lavfi -i "aevalsrc=$left|$right:duration=${DEMO_SECONDS:-60}:sample_rate=44100" \
     "$@" -b:a 192k -id3v2_version 3 "$work_dir/track.mp3"
   # An interrupted run leaves no partial track.
   mv "$work_dir/track.mp3" "$file"

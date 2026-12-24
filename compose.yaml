@@ -1,11 +1,28 @@
-# The local Postgres of the development server, on 127.0.0.1:5434.
+# The production-like stack from built images, on http://127.0.0.1:8022:
+#   docker compose up --build --detach --wait
+# `docker compose up -d postgres` starts only the Postgres of the native workflow (127.0.0.1:5434).
+# Every password here is a local one; production secrets never enter the repository.
 name: uyeradio
+
+# The hardening of the production containers.
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 200
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
 
 services:
   postgres:
     image: postgres:18
     ports:
-      - "127.0.0.1:5434:5432"
+      - "127.0.0.1:${UYERADIO_POSTGRES_PORT:-5434}:5432"
     environment:
       # Local development passwords only; production roles come from infra-postgres.
       POSTGRES_PASSWORD: ${UYERADIO_POSTGRES_PASSWORD:-postgres}
@@ -20,6 +37,134 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    networks: [db, local]
+
+  # Generates the demo music and playlists once; does nothing with a music folder of your own.
+  demo-music:
+    image: ${UYERADIO_IMAGE_PREFIX:-uyeradio}-demo-music:${UYERADIO_IMAGE_TAG:-local}
+    build:
+      context: ./scripts
+      dockerfile_inline: |
+        FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+        RUN apk add --no-cache ffmpeg \
+            && adduser -S -D -H -u 10001 radio \
+            && install -d -o radio /music /playlists
+        USER 10001
+    command:
+      - sh
+      - -c
+      - >-
+        [ -n "$$UYERADIO_MUSIC" ] ||
+        exec sh /demo-music.sh /etc/uyeradio/channels.json /music /playlists
+    environment:
+      UYERADIO_MUSIC: ${UYERADIO_MUSIC:-}
+      DEMO_SECONDS: ${UYERADIO_DEMO_SECONDS:-60}
+    volumes:
+      - ./scripts/demo-music.sh:/demo-music.sh:ro
+      - ./channels/channels.json:/etc/uyeradio/channels.json:ro
+      - demo-music:/music
+      - playlists:/playlists
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  icecast:
+    <<: *hardening
+    image: ${UYERADIO_IMAGE_PREFIX:-uyeradio}-icecast:${UYERADIO_IMAGE_TAG:-local}
+    build: ./stream/icecast
+    environment:
+      UYERADIO_ICECAST_SOURCE_PASSWORD: ${UYERADIO_ICECAST_SOURCE_PASSWORD:-local-source-password}
+      UYERADIO_ICECAST_ADMIN_PASSWORD: ${UYERADIO_ICECAST_ADMIN_PASSWORD:-local-admin-password}
+    healthcheck:
+      interval: 5s
+    mem_limit: 256m
+    networks: [stream]
+
+  liquidsoap:
+    <<: *hardening
+    image: ${UYERADIO_IMAGE_PREFIX:-uyeradio}-liquidsoap:${UYERADIO_IMAGE_TAG:-local}
+    build: ./stream/liquidsoap
+    environment:
+      UYERADIO_ICECAST_SOURCE_PASSWORD: ${UYERADIO_ICECAST_SOURCE_PASSWORD:-local-source-password}
+      UYERADIO_STREAM_SECRET: ${UYERADIO_STREAM_SECRET:-local-stream-secret}
+    volumes:
+      - ./channels/channels.json:/etc/uyeradio/channels.json:ro
+      - ${UYERADIO_MUSIC:-demo-music}:/music:ro
+      - playlists:/playlists:ro
+    healthcheck:
+      interval: 5s
+    mem_limit: 1g
+    depends_on:
+      icecast:
+        condition: service_healthy
+      demo-music:
+        condition: service_completed_successfully
+    networks: [stream]
+
+  server:
+    <<: *hardening
+    image: ${UYERADIO_IMAGE_PREFIX:-uyeradio}-server:${UYERADIO_IMAGE_TAG:-local}
+    build: ./server
+    environment:
+      UYERADIO_ENVIRONMENT: ${UYERADIO_ENVIRONMENT:-production}
+      # Passed on only when set, and refused in production: the passwordless local login.
+      UYERADIO_DEV_USER:
+      UYERADIO_DATABASE__URL: postgresql+asyncpg://uyeradio_app:${UYERADIO_APP_PASSWORD:-uyeradio_app}@postgres:5432/uyeradio
+      UYERADIO_DATABASE__MIGRATION_URL: postgresql+psycopg://uyeradio_owner:${UYERADIO_OWNER_PASSWORD:-uyeradio_owner}@postgres:5432/uyeradio
+      UYERADIO_STREAM_SECRET: ${UYERADIO_STREAM_SECRET:-local-stream-secret}
+      # "server" is the host name of liquidsoap's track reports.
+      UYERADIO_ALLOWED_HOSTS: ${UYERADIO_ALLOWED_HOSTS:-["localhost","127.0.0.1","server"]}
+      UYERADIO_ICECAST_STATUS_URL: http://icecast:8000/status-json.xsl
+      UYERADIO_PLAYLIST_RULES_FILE: /etc/uyeradio/playlist-rules.json
+    volumes:
+      - ./channels/channels.json:/etc/uyeradio/channels.json:ro
+      - ${UYERADIO_PLAYLIST_RULES:-./scripts/playlist-rules${UYERADIO_MUSIC:+-own}.json}:/etc/uyeradio/playlist-rules.json:ro
+      - ${UYERADIO_MUSIC:-demo-music}:/music:ro
+      - playlists:/playlists
+      - data:/data
+    healthcheck:
+      interval: 5s
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      demo-music:
+        condition: service_completed_successfully
+    networks: [app, stream, db]
+
+  client:
+    <<: *hardening
+    image: ${UYERADIO_IMAGE_PREFIX:-uyeradio}-client:${UYERADIO_IMAGE_TAG:-local}
+    build: ./client
+    ports:
+      - "127.0.0.1:${UYERADIO_CLIENT_PORT:-8022}:80"
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    # nginx starts as root, binds port 80 and drops to its own user.
+    cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
+    healthcheck:
+      interval: 5s
+    mem_limit: 128m
+    depends_on:
+      server:
+        condition: service_healthy
+    networks: [app, stream, public]
 
 volumes:
   postgres:
+  demo-music:
+  playlists:
+  data:
+
+networks:
+  # No way out and no published ports: client to server, the radio, and Postgres.
+  app:
+    internal: true
+  stream:
+    internal: true
+  db:
+    internal: true
+  # Docker publishes ports only on networks that are not internal.
+  public:
+  local:
