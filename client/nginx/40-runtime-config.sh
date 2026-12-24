@@ -27,13 +27,18 @@ fi
 
 # The browser may call the configured API origin in addition to the page origin.
 api_base_url=${APP_API_BASE_URL:-}
+# The quotes are part of the CSP value.
+# shellcheck disable=SC2089
 CSP_CONNECT_SRC="'self'${api_base_url:+ ${api_base_url%/}}"
+# shellcheck disable=SC2090
 export CSP_CONNECT_SRC
 
 # Everything generated lives under /tmp (tmpfs), so the image runs with a read-only root filesystem.
 mkdir -p "$out/conf"
 # Only these variables are substituted; nginx's own $variables stay untouched.
+# shellcheck disable=SC2016
 envsubst '${API_UPSTREAM} ${ICECAST_UPSTREAM} ${NGINX_RESOLVER}' < "$etc/default.conf.template" > "$out/conf/default.conf"
+# shellcheck disable=SC2016
 envsubst '${CSP_CONNECT_SRC}' < "$etc/security-headers.conf.template" > "$out/security-headers.conf"
 
 # Only the keys of the config schema, sorted as `pnpm config:keys` wrote them; other APP_* variables
