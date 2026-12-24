@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PostToolUse: format and autofix an edited Python file; report remaining errors to Claude.
+# PostToolUse: format and autofix an edited server Python file; report remaining errors to Claude.
 set -uo pipefail
 
 project="${CLAUDE_PROJECT_DIR:-$(pwd)}"
@@ -10,13 +10,13 @@ case "$file" in
   *) exit 0 ;;
 esac
 case "$file" in
-  "$project"/*) ;;
+  "$project"/server/*) ;;
   *) exit 0 ;;
 esac
 [ -f "$file" ] || exit 0
 
 source "${BASH_SOURCE[0]%/*}/failure-summary.sh"
-cd "$project" || exit 0
+cd "$project/server" || exit 0
 if out=$(uv run --quiet ruff format --quiet "$file" 2>&1); then
   :
 else

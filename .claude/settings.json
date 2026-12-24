@@ -1,4 +1,45 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Bash(pnpm add *)",
+      "Bash(cd client && pnpm add *)",
+      "Bash(pnpm remove *)",
+      "Bash(cd client && pnpm remove *)",
+      "Bash(pnpm update *)",
+      "Bash(cd client && pnpm update *)",
+      "Bash(pnpm --dir client add *)",
+      "Bash(pnpm --dir client remove *)",
+      "Bash(pnpm --dir client update *)",
+      "Bash(uv add *)",
+      "Bash(uv remove *)",
+      "Bash(cd server && uv add *)",
+      "Bash(cd server && uv remove *)"
+    ],
+    "deny": [
+      "Bash(pnpm release *)",
+      "Bash(pnpm publish *)",
+      "Bash(npm *)",
+      "Bash(yarn *)",
+      "Bash(npx *)",
+      "Bash(rm -rf *)",
+      "Read(./.env)",
+      "Read(./server/.env)",
+      "Read(./client/.env)",
+      "Read(./client/.env.local)",
+      "Read(./client/.env.*.local)",
+      "Read(./client/.env.development)",
+      "Read(./client/.env.production)",
+      "Read(./client/.env.test)",
+      "Edit(/client/pnpm-lock.yaml)",
+      "Edit(/client/src/shared/api/generated/**)",
+      "Edit(/client/src/**/*.d.css.ts)",
+      "Edit(/server/uv.lock)",
+      "Edit(/.env)",
+      "Edit(/server/.env)",
+      "Edit(/client/.env)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
@@ -7,6 +48,11 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ruff-after-edit.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-file.sh",
+            "timeout": 120
           }
         ]
       }
@@ -26,8 +72,8 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 180,
-            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/quick-check-on-stop.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/quick-check-on-stop.sh",
+            "timeout": 180
           }
         ]
       }

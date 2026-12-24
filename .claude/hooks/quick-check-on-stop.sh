@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Compare dirty Python state before the prompt and at Stop.
+# Compare dirty server Python state before the prompt and at Stop; run `poe quick` in server/ when it changed.
 set -uo pipefail
 
 source "${BASH_SOURCE[0]%/*}/failure-summary.sh"
 
 python_state() {
-  GIT_OPTIONAL_LOCKS=0 git status --porcelain=v2 -z --no-renames --untracked-files=all -- '*.py' '*.pyi' |
+  GIT_OPTIONAL_LOCKS=0 git status --porcelain=v2 -z --no-renames --untracked-files=all -- 'server/*.py' 'server/*.pyi' |
     (
       if ! IFS= read -r -d '' record; then
         printf 'clean\n'
@@ -75,6 +75,7 @@ if state=$(python_state 2>/dev/null) && [[ "$state" == clean || "$state" == "$pr
   exit 0
 fi
 
+cd server || exit 0
 if out=$(RUFF_OUTPUT_FORMAT=concise uv run --quiet poe quick 2>&1); then
   exit 0
 else
