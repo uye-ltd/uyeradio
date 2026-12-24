@@ -1,0 +1,87 @@
+# Added to compose.yaml for a full login through Keycloak and uye-gate; run scripts/login-test.sh.
+# Keycloak is the stack of infra-keycloak in its own Compose project; UYERADIO_AUTH_NETWORK is its
+# network. `edge` stands in for infra-edge. Every password here is a local one.
+services:
+  postgres:
+    networks:
+      db:
+        # Keycloak's network has a `postgres` too.
+        aliases: [radio-db]
+
+  server:
+    environment:
+      UYERADIO_DATABASE__URL: postgresql+asyncpg://uyeradio_app:${UYERADIO_APP_PASSWORD:-uyeradio_app}@radio-db:5432/uyeradio
+      UYERADIO_DATABASE__MIGRATION_URL: postgresql+psycopg://uyeradio_owner:${UYERADIO_OWNER_PASSWORD:-uyeradio_owner}@radio-db:5432/uyeradio
+      UYERADIO_KEYCLOAK__ISSUER: https://auth.uye.rocks/realms/uye
+      UYERADIO_KEYCLOAK__INTERNAL_URL: http://keycloak:8080/realms/uye
+      # uye-gate sends the public host name.
+      UYERADIO_ALLOWED_HOSTS: '["radio.uye.rocks","server"]'
+    networks: [auth, gate]
+
+  gate-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: uye_gate
+      POSTGRES_DB: uye_gate
+      POSTGRES_PASSWORD: local-gate-password
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "uye_gate"]
+      interval: 3s
+      retries: 20
+    networks: [gate-db]
+
+  gate:
+    image: ${UYE_GATE_IMAGE:-uyeradio-uye-gate:local}
+    build:
+      context: ${UYE_GATE_DIR:?set it to a checkout of uye-gate}
+      target: production
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      APP_ENVIRONMENT: production
+      APP_ENCRYPTION_KEY: ${GATE_ENCRYPTION_KEY:?}
+      APP_POSTGRES_ORM__DSN: postgresql+psycopg://uye_gate:local-gate-password@gate-db:5432/uye_gate
+      APP_POSTGRES_ORM__MIGRATION_DSN: postgresql+psycopg://uye_gate:local-gate-password@gate-db:5432/uye_gate
+      APP_KEYCLOAK__ISSUER: https://auth.uye.rocks/realms/uye
+      APP_KEYCLOAK__INTERNAL_URL: http://keycloak:8080/realms/uye
+      APP_SITES__UYERADIO__HOST: radio.uye.rocks
+      APP_SITES__UYERADIO__UPSTREAM: http://server:8020
+      APP_SITES__UYERADIO__CLIENT_ID: uyeradio
+      APP_SITES__UYERADIO__CLIENT_SECRET: ${UYERADIO_CLIENT_SECRET:?}
+      APP_SITES__UYERADIO__MAX_BODY_BYTES: "8388608"
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      gate-db:
+        condition: service_healthy
+    networks:
+      auth:
+        # Keycloak sends the back-channel logout here.
+        aliases: [uye-gate]
+      gate:
+      gate-db:
+
+  edge:
+    image: nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
+    ports:
+      - "127.0.0.1:${UYERADIO_EDGE_PORT:-8024}:80"
+    volumes:
+      - ./scripts/login/edge.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      gate:
+        condition: service_healthy
+      client:
+        condition: service_healthy
+    networks: [app, gate, public]
+
+networks:
+  auth:
+    external: true
+    name: ${UYERADIO_AUTH_NETWORK:?}
+  gate:
+    internal: true
+  gate-db:
+    internal: true
