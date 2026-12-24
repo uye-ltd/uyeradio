@@ -1,0 +1,12 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { {{pascalCase name}}Page } from '{{module}}';
+
+describe('{{pascalCase name}}Page', () => {
+  it('renders the page heading', () => {
+    render(<{{pascalCase name}}Page />);
+
+    expect(screen.getByRole('heading', { level: 1, name: '{{sentenceCase name}}' })).toBeVisible();
+  });
+});

@@ -1,0 +1,12 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { {{pascalCase component}} } from '{{module}}';
+
+describe('{{pascalCase component}}', () => {
+  it('renders', () => {
+    render(<{{pascalCase component}} />);
+
+    expect(screen.getByText('{{sentenceCase component}}')).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-meta
+coverage
+test-results
+playwright-report
+.env*
+!.env.example
+.git
+.vscode
+.DS_Store
+*.log
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+Dockerfile
+.dockerignore

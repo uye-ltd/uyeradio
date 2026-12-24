@@ -1,0 +1,8 @@
+export type { {{pascalCase name}} } from './model/{{name}}';
+export { {{camelCase name}}Keys, {{camelCase name}}Queries } from './model/queries';
+export type { {{pascalCase name}}Repository } from './model/repository';
+export {
+  {{pascalCase name}}RepositoryProvider,
+  use{{pascalCase name}}Repository,
+} from './model/repository-context';
+export { {{pascalCase name}}Card, type {{pascalCase name}}CardProps } from './ui/{{name}}-card';

@@ -1,0 +1,13 @@
+import { createRequiredContext } from '@/shared/lib/react';
+
+import type { {{pascalCase name}}Repository } from './repository';
+
+const { Provider, useValue } = createRequiredContext<{{pascalCase name}}Repository>(
+  '{{pascalCase name}}RepositoryContext',
+);
+
+/** Provides the {{words name}} repository; the application wires the adapter here. */
+export const {{pascalCase name}}RepositoryProvider = Provider;
+
+/** Returns the {{words name}} repository from the nearest provider. */
+export const use{{pascalCase name}}Repository = useValue;

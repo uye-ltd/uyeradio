@@ -1,0 +1,14 @@
+.page {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+}
+
+.link {
+  color: var(--color-primary);
+  font-weight: var(--weight-strong);
+}

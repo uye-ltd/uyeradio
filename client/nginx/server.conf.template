@@ -1,0 +1,60 @@
+# This nginx runs behind the infra-edge gateway (TLS, rate limits, security headers, X-Request-ID and
+# X-Forwarded-*). Incoming forwarding headers are kept; the fallbacks apply to direct access.
+map $http_x_request_id $uye_request_id {
+    default $http_x_request_id;
+    "" $request_id;
+}
+
+map $http_x_forwarded_proto $uye_forwarded_proto {
+    default $http_x_forwarded_proto;
+    "" $scheme;
+}
+
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Avatar uploads.
+    client_max_body_size 30m;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 256;
+    gzip_types text/css text/javascript application/javascript application/json image/svg+xml text/plain;
+
+    # Resolve the upstream per request (Docker DNS), so nginx starts without the server and follows
+    # its IP changes. A variable in proxy_pass sends the original URI, query included, unchanged.
+    resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+    resolver_timeout 2s;
+    set $api_upstream ${API_UPSTREAM};
+
+    # API and health checks go to FastAPI; nothing else does.
+    location ~ ^/(api/|live$|ready$) {
+        include /etc/uyeradio/proxy-headers.conf;
+        proxy_pass $api_upstream;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        include /tmp/nginx/security-headers.conf;
+        try_files $uri =404;
+    }
+
+    # Generated at container start under /tmp, so the root filesystem can stay read-only.
+    location = /config.js {
+        alias /tmp/nginx/config.js;
+        add_header Cache-Control "no-cache";
+        include /tmp/nginx/security-headers.conf;
+    }
+
+    # The SPA shell, including the fallback for client routes. Every location that serves files
+    # includes the security headers: a location with its own add_header inherits none.
+    location / {
+        add_header Cache-Control "no-cache";
+        include /tmp/nginx/security-headers.conf;
+        try_files $uri /index.html;
+    }
+}

@@ -1,0 +1,9 @@
+import { useMutation } from '@tanstack/react-query';
+
+/** Runs the "{{words name}}" action. */
+export function use{{pascalCase name}}() {
+  return useMutation({
+    // Call an entity repository port here, then invalidate the entity's query keys in `onSettled`.
+    mutationFn: (): Promise<void> => Promise.resolve(),
+  });
+}

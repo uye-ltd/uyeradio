@@ -1,0 +1,7 @@
+import type { {{pascalCase name}} } from './{{name}}';
+
+/** Port for {{words name}} storage; adapters live in the `api` segment. */
+export interface {{pascalCase name}}Repository {
+  list(): Promise<{{pascalCase name}}[]>;
+  get(id: string): Promise<{{pascalCase name}}>;
+}

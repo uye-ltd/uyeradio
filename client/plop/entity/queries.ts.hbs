@@ -1,0 +1,18 @@
+import { queryOptions } from '@tanstack/react-query';
+
+import type { {{pascalCase name}}Repository } from './repository';
+
+/** Query keys for {{words name}} data; invalidate `{{camelCase name}}Keys.all` after any change. */
+export const {{camelCase name}}Keys = {
+  all: ['{{name}}'] as const,
+  list: () => [...{{camelCase name}}Keys.all, 'list'] as const,
+  detail: (id: string) => [...{{camelCase name}}Keys.all, 'detail', id] as const,
+};
+
+/** Query options for {{words name}} data read through `repository`. */
+export const {{camelCase name}}Queries = {
+  list: (repository: {{pascalCase name}}Repository) =>
+    queryOptions({ queryKey: {{camelCase name}}Keys.list(), queryFn: () => repository.list() }),
+  detail: (repository: {{pascalCase name}}Repository, id: string) =>
+    queryOptions({ queryKey: {{camelCase name}}Keys.detail(id), queryFn: () => repository.get(id) }),
+};

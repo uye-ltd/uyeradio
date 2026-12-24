@@ -1,0 +1,12 @@
+import type { ReactNode } from 'react';
+
+import styles from './{{name}}-page.module.css';
+
+/** The {{words name}} screen. */
+export function {{pascalCase name}}Page(): ReactNode {
+  return (
+    <section className={styles.root}>
+      <h1>{{sentenceCase name}}</h1>
+    </section>
+  );
+}

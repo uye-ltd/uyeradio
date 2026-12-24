@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+
+import { {{camelCase name}}Keys, {{camelCase name}}Queries } from '@/entities/{{name}}/model/queries';
+import type { {{pascalCase name}}Repository } from '@/entities/{{name}}/model/repository';
+import { createTestQueryClient } from '@tests/support';
+
+const item = { id: '1', title: 'First' };
+const repository: {{pascalCase name}}Repository = {
+  list: () => Promise.resolve([item]),
+  get: (id) => Promise.resolve({ ...item, id }),
+};
+
+describe('{{camelCase name}}Queries', () => {
+  it('reads data through the repository under {{camelCase name}}Keys.all', async () => {
+    const queryClient = createTestQueryClient();
+
+    await expect(queryClient.query({{camelCase name}}Queries.list(repository))).resolves.toEqual([item]);
+    await expect(queryClient.query({{camelCase name}}Queries.detail(repository, '2'))).resolves.toEqual({
+      ...item,
+      id: '2',
+    });
+    expect({{camelCase name}}Queries.detail(repository, '2').queryKey.slice(0, 1)).toEqual({{camelCase name}}Keys.all);
+  });
+});

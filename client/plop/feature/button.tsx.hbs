@@ -1,0 +1,26 @@
+import type { ReactNode } from 'react';
+
+import { getErrorMessage } from '@/shared/api';
+
+import { use{{pascalCase name}} } from '../model/use-{{name}}';
+
+import styles from './{{name}}-button.module.css';
+
+/** Button that runs the "{{words name}}" action and reports a failure. */
+export function {{pascalCase name}}Button(): ReactNode {
+  const action = use{{pascalCase name}}();
+  return (
+    <div className={styles.root}>
+      <button
+        type="button"
+        disabled={action.isPending}
+        onClick={() => {
+          action.mutate();
+        }}
+      >
+        {{sentenceCase name}}
+      </button>
+      {action.isError && <p role="alert">{getErrorMessage(action.error)}</p>}
+    </div>
+  );
+}

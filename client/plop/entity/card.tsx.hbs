@@ -1,0 +1,18 @@
+import type { ReactNode } from 'react';
+
+import type { {{pascalCase name}} } from '../model/{{name}}';
+
+import styles from './{{name}}-card.module.css';
+
+export interface {{pascalCase name}}CardProps {
+  readonly {{camelCase name}}: {{pascalCase name}};
+}
+
+/** Displays a {{words name}}. */
+export function {{pascalCase name}}Card({ {{camelCase name}} }: {{pascalCase name}}CardProps): ReactNode {
+  return (
+    <article className={styles.root} aria-label={ {{camelCase name}}.title }>
+      <p>{ {{camelCase name}}.title }</p>
+    </article>
+  );
+}
