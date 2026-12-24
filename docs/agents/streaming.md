@@ -49,7 +49,7 @@ Both images run as uid 10001 with a read-only root filesystem and a tmpfs on `/t
 | `UYERADIO_ICECAST_SOURCE_PASSWORD` | icecast, liquidsoap | Required, the same in both |
 | `UYERADIO_ICECAST_ADMIN_PASSWORD` | icecast | Required, user `admin` |
 | `UYERADIO_STREAM_SECRET` | liquidsoap, server | Required |
-| `UYERADIO_TRACK_WEBHOOK_URL` | liquidsoap | Default `http://server:8000/internal/tracks` |
+| `UYERADIO_TRACK_WEBHOOK_URL` | liquidsoap | Default `http://server:8020/internal/tracks` |
 | `UYERADIO_ICECAST_HOST`, `UYERADIO_ICECAST_PORT` | liquidsoap | Default `icecast`, `8000` |
 
 Liquidsoap reads `/etc/uyeradio/channels.json`, `/music` and `/playlists`. Restart it after a change of the channel list. It is healthy while every channel is connected to Icecast.

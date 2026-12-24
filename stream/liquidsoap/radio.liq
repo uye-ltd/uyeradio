@@ -16,7 +16,7 @@ end
 icecast_host = environment.get(default="icecast", "UYERADIO_ICECAST_HOST")
 icecast_port = int_of_string(environment.get(default="8000", "UYERADIO_ICECAST_PORT"))
 icecast_password = required("UYERADIO_ICECAST_SOURCE_PASSWORD")
-webhook_url = environment.get(default="http://server:8000/internal/tracks", "UYERADIO_TRACK_WEBHOOK_URL")
+webhook_url = environment.get(default="http://server:8020/internal/tracks", "UYERADIO_TRACK_WEBHOOK_URL")
 webhook_secret = required("UYERADIO_STREAM_SECRET")
 
 channels_file = "/etc/uyeradio/channels.json"
