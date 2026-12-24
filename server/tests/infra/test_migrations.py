@@ -1,4 +1,5 @@
 import io
+import logging
 from pathlib import Path
 from typing import Final
 
@@ -56,6 +57,16 @@ def test_cli_reads_the_url_from_settings(
 def test_cli_requires_a_url() -> None:
     with pytest.raises(RuntimeError, match="UYERADIO_DATABASE__URL"):
         command.current(Config(str(ALEMBIC_INI)))
+
+
+def test_the_cli_keeps_the_loggers_of_the_process() -> None:
+    # Alembic configures logging in-process; loggers that exist already must stay enabled.
+    logger = logging.getLogger("app.probe")
+
+    with pytest.raises(RuntimeError, match="UYERADIO_DATABASE__URL"):
+        command.current(Config(str(ALEMBIC_INI)))
+
+    assert not logger.disabled
 
 
 def test_custom_types_are_rendered_by_their_implementation() -> None:
