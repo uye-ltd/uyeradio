@@ -1,17 +1,38 @@
-.page {
-  display: grid;
-  gap: var(--space-4);
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.title {
-  font-size: var(--font-size-xl);
+.logo {
+  position: relative;
+  z-index: var(--z-overlay);
+  top: 22vh;
+  font-size: var(--font-size-lg);
+  text-shadow: var(--shadow-logo-text);
+  cursor: default;
 }
 
-.lead {
-  color: var(--color-text-muted);
+.beauty:hover {
+  color: var(--color-logo-hover-1);
 }
 
-.link {
-  color: var(--color-primary);
-  font-weight: var(--weight-strong);
+.audacity:hover {
+  color: var(--color-logo-hover-2);
+}
+
+.luck:hover {
+  color: var(--color-logo-hover-3);
+}
+
+.uyebar {
+  margin-top: var(--font-size-lg);
+  cursor: pointer;
+}
+
+.uyebar:hover {
+  color: var(--color-hover);
 }

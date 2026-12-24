@@ -1,0 +1,29 @@
+.sidebar {
+  position: fixed;
+  z-index: var(--z-sidebar);
+  overflow: auto;
+  width: 20vw;
+  min-width: var(--sidebar-min-width);
+  height: 96vh;
+  padding: var(--space-sidebar);
+  background-color: var(--color-bg);
+  font-size: var(--font-size-lg);
+}
+
+.link {
+  display: block;
+  padding: var(--space-sidebar-link);
+  line-height: 1.6;
+}
+
+.link:hover {
+  color: var(--color-hover);
+}
+
+.tags {
+  display: inline-block;
+  margin-left: var(--space-sidebar-tags);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sidebar-tags);
+  line-height: 1.5;
+}

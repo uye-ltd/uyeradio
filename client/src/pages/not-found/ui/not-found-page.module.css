@@ -1,14 +1,10 @@
-.page {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-4);
-}
-
 .title {
-  font-size: var(--font-size-xl);
+  margin: var(--space-lost-title) 0 var(--space-title);
+  font-size: var(--font-size-lost-title);
+  font-weight: var(--weight-medium);
 }
 
-.link {
-  color: var(--color-primary);
-  font-weight: var(--weight-strong);
+.link:hover {
+  color: var(--color-link-hover);
+  text-decoration: underline;
 }

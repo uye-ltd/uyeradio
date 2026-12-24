@@ -3,14 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from '@/shared/ui/button/button';
+import { ButtonLink } from '@/shared/ui/button/button-link';
 
 describe('Button', () => {
-  it('renders a primary button that does not submit forms by default', () => {
+  it('does not submit forms by default', () => {
     render(<Button>Save</Button>);
 
-    const button = screen.getByRole('button', { name: 'Save' });
-    expect(button).toHaveAttribute('type', 'button');
-    expect(button).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('type', 'button');
   });
 
   it('calls onClick unless disabled', async () => {
@@ -26,5 +25,15 @@ describe('Button', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Go' }));
 
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('can look the same as a link', () => {
+    render(
+      <ButtonLink href="/auth/login" reload>
+        sign_in
+      </ButtonLink>,
+    );
+
+    expect(screen.getByRole('link', { name: 'sign_in' })).toHaveAttribute('href', '/auth/login');
   });
 });

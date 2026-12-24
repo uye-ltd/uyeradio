@@ -2,23 +2,23 @@ import { HeadContent, Outlet } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 
-import styles from './root-layout.module.css';
+import { LinkContext } from '@/shared/lib/link';
+
+import { renderRouterLink } from './render-router-link';
 
 // Devtools are tree-shaken from production builds.
 const Devtools = import.meta.env.DEV ? lazy(() => import('./devtools')) : () => null;
 
-/** Page frame shared by all routes. */
+/** Shared by all routes: links, the document head, and devtools. */
 export function RootLayout(): ReactNode {
   return (
-    <div className={styles.shell}>
+    <LinkContext value={renderRouterLink}>
       {/* React hoists the route's <title> into <head>. */}
       <HeadContent />
-      <main className={styles.main}>
-        <Outlet />
-      </main>
+      <Outlet />
       <Suspense>
         <Devtools />
       </Suspense>
-    </div>
+    </LinkContext>
   );
 }

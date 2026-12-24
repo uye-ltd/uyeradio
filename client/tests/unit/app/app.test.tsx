@@ -22,22 +22,42 @@ function renderApp(path: string): void {
 }
 
 describe('App', () => {
-  it('renders the home page', async () => {
+  it('renders the title screen and routes to the home page', async () => {
     renderApp('/');
 
     expect(await screen.findByRole('heading', { name: APP_NAME })).toBeVisible();
     expect(document.title).toBe(APP_NAME);
+    await userEvent.click(screen.getByRole('link', { name: APP_NAME }));
+
+    expect(await screen.findByText('Beauty.')).toBeVisible();
+    expect(screen.getByRole('navigation', { name: 'Channels' })).toBeInTheDocument();
   });
 
-  it('renders the not-found page for unknown URLs and links home', async () => {
-    renderApp('/missing');
+  it.each([
+    ['/channel/1', 'Channel 1', `CHANNEL 1 · ${APP_NAME}`],
+    ['/user/listener', '@listener', `@listener · ${APP_NAME}`],
+  ])('renders the shell of %s', async (path, heading, title) => {
+    renderApp(path);
 
-    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
     await waitFor(() => {
-      expect(document.title).toBe(`Page not found · ${APP_NAME}`);
+      expect(document.title).toBe(title);
     });
-    await userEvent.click(screen.getByRole('link', { name: 'Go home' }));
+  });
 
-    expect(await screen.findByRole('heading', { name: APP_NAME })).toBeVisible();
+  it('renders the shell of the profile form', async () => {
+    renderApp('/profile_edit');
+
+    expect(await screen.findByRole('contentinfo')).toBeVisible();
+    await waitFor(() => {
+      expect(document.title).toBe(`Edit profile · ${APP_NAME}`);
+    });
+  });
+
+  it.each(['/missing', '/channel/abc'])('renders not found for %s', async (path) => {
+    renderApp(path);
+
+    expect(await screen.findByRole('heading', { name: '404 NOT FOUND' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'somewhere else' })).toHaveAttribute('href', '/home');
   });
 });

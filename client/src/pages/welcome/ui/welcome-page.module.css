@@ -1,0 +1,19 @@
+.title {
+  margin-bottom: var(--space-title);
+  font-size: var(--font-size-title);
+}
+
+/* One empty line above the first channel. */
+.list::before {
+  display: block;
+  height: 1em;
+  content: '';
+}
+
+.link:hover {
+  color: var(--color-hover);
+}
+
+.link:active {
+  color: var(--color-pressed);
+}

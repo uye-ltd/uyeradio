@@ -1,0 +1,57 @@
+.item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  cursor: pointer;
+}
+
+.text {
+  display: block;
+  width: 85%;
+  flex: 0 0 85%;
+}
+
+.meta {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+/* Invisible but in the flow: its line spaces the tracks apart. */
+.check {
+  position: relative;
+  width: 0;
+  height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.side {
+  display: block;
+  width: 15%;
+  flex: 0 0 15%;
+  padding-left: var(--space-delete);
+}
+
+.mark {
+  display: block;
+  width: 80%;
+  height: 1rem;
+  padding: var(--space-mark);
+  background-color: var(--color-control);
+  color: var(--color-mark-contrast);
+  font-size: var(--font-size-mark);
+  user-select: none;
+}
+
+.item:hover .mark {
+  background-color: var(--color-control-active);
+}
+
+.item:has(.check:checked) .mark {
+  background-color: var(--color-pressed);
+}
+
+.item:has(.check:focus-visible) .mark {
+  outline: var(--outline-focus);
+}

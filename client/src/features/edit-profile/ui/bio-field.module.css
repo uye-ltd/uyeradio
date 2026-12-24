@@ -1,0 +1,12 @@
+.label {
+  font-size: var(--font-size-lg);
+}
+
+.input {
+  resize: none;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-align: start;
+}

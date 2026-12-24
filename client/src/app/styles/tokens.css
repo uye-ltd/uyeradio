@@ -1,54 +1,136 @@
 /*
- * Design tokens. Components use only these variables for colors, spacing, radii, type, weights, and opacity levels.
- * Colors pick their light or dark value from the system `color-scheme`.
+ * Design tokens, named by role. Their meaning is described in docs/agents/design-system.md.
+ * The interface is dark only and made for desktop screens.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --color-bg: light-dark(#f7f7f8, #121216);
-  --color-surface: light-dark(#fff, #1c1c22);
-  --color-text: light-dark(#1b1b1f, #ececf1);
-  --color-text-muted: light-dark(#5c5f6a, #a1a3ad);
-  --color-border: light-dark(#d9dae0, #34353d);
-  --color-primary: light-dark(#3b4fd8, #8b99ff);
-  --color-primary-hover: light-dark(#2f40b5, #a6b1ff);
-  --color-primary-contrast: light-dark(#fff, #121216);
-  --color-danger: light-dark(#c62f3b, #ff7b84);
-  --color-danger-hover: light-dark(#a52530, #ff99a0);
-  --color-danger-contrast: light-dark(#fff, #121216);
-  --color-focus: light-dark(#3b4fd8, #8b99ff);
-  --color-backdrop: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 60%));
+  --color-bg: #000;
+  --color-text: #f5deb3;
+  --color-text-muted: #808080;
+  --color-hover: #daa520;
+  --color-pressed: #f00;
+  --color-focus: #daa520;
+  --color-control: #808080;
+  --color-control-active: #696969;
+  --color-mark-contrast: #000;
+  --color-logo-hover-1: #008000;
+  --color-logo-hover-2: #daa520;
+  --color-logo-hover-3: #f00;
+  --color-channel-red: #f00;
+  --color-channel-blue: #2a4bff;
+  --color-link-hover: #0056b3;
 
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+  --font-base: 'Silom', tahoma, sans-serif;
 
-  --border-width: 1px;
-  --border-width-thick: 3px;
-  --border-transparent: var(--border-width) solid transparent;
-  --border-danger: var(--border-width) solid var(--color-danger);
-  --border-spinner: var(--border-width-thick) solid var(--color-border);
-
-  --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
-  --radius-full: 50%;
-
-  --font-sans: system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', menlo, monospace;
-  --font-size-sm: 0.875rem;
+  /* The root font size grows with the screen width; most sizes below are in rem. */
+  --font-size-root: 52px;
+  --font-size-body: 52px;
+  --font-size-footer: 0.625rem;
+  --font-size-sidebar-tags: 0.6875rem;
+  --font-size-xs: 0.75rem;
+  --font-size-bio: 12px;
+  --font-size-mark: 0.8rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
-  --weight-strong: 600;
-  --line-height: 1.5;
+  --font-size-button: 1.5625rem;
+  --font-size-center: 2rem;
+  --font-size-channel-number: 4.5rem;
+  --font-size-title: 5rem;
+  --font-size-lost: 30px;
+  --font-size-lost-title: 75px;
+  --weight-regular: 400;
+  --weight-medium: 500;
 
-  --shadow-popup: 0 10px 30px rgb(0 0 0 / 20%);
-  --z-dialog: 100;
-  --z-toast: 200;
-  --content-width: 48rem;
-  --duration-fast: 120ms;
-  --opacity-dim: 0.6;
+  --space-pad: 2vh 1.8vh;
+  --space-pad-x: 0.55vh;
+  --space-word: 0.249em;
+  --space-mark: 2px;
+  --space-scroll: 3px;
+  --space-footer: 10px;
+  --space-delete: 10px;
+  --space-title: 3vh;
+  --space-lost-title: 10px;
+  --space-sidebar: 0.55vh 2vw 0.55vh 0.7vw;
+  --space-sidebar-link: 1.1vh 0 0 0.7vw;
+  --space-sidebar-tags: 0.4vw;
+  --space-column-top: 5vh;
+  --space-column-gap: 1vh;
+  --space-column-bottom: 5vh;
+  --space-song-top: 10vh;
+  --space-bleed: -5px;
+  --space-bleed-mid: -1.5px;
+  --space-foreground-shift: -2.8vw;
+  --space-foreground-shift-narrow: -80px;
+  --space-thumb-lift: -7px;
+  --space-center-bleed: -50%;
+
+  --border-cover-mid: 1px solid var(--color-bg);
+  --border-cover-mask: 10px solid var(--color-bg);
+  --border-cover-back: 20px solid var(--color-bg);
+  --border-spinner: 3px solid var(--color-control);
+  --radius-round: 50%;
+  --outline-focus: 2px solid var(--color-focus);
+
+  --shadow-button-text: 0.11vh 0.11vh 0.11vh #696969, 0.22vh 0.22vh 0.11vh #000;
+  --shadow-button:
+    0.11vh 0.11vh 0.11vh #696969, 0.22vh 0.22vh 0.11vh #696969, 0.33vh 0.33vh 0.11vh #696969,
+    0.44vh 0.44vh 0.11vh #000;
+  --shadow-logo-text:
+    0.11vh 0.11vh 0.11vh #808080, 0.22vh 0.22vh 0.11vh #808080, 0.33vh 0.33vh 0.11vh #000;
+  --shadow-list-text: 1px 1px 1px #000;
+  --button-press: 0.44vh;
+
+  --z-back: -20;
+  --z-back-mask: -19;
+  --z-mid: -10;
+  --z-mid-mask: -9;
+  --z-mid-border: -8;
+  --z-cover: 5;
+  --z-front: 11;
+  --z-cover-border: 12;
+  --z-overlay: 15;
+  --z-sidebar: 20;
+  --z-footer: 30;
+  --z-info: 100;
+
+  --sidebar-min-width: 288px;
+  --column-width: 50vh;
+  --column-min-width: 450px;
+}
+
+@media screen and (width <= 4096px) {
+  :root {
+    --font-size-root: 42px;
+  }
+}
+
+@media screen and (width <= 3072px) {
+  :root {
+    --font-size-root: 34px;
+  }
+}
+
+@media screen and (width <= 2560px) {
+  :root {
+    --font-size-root: 28px;
+  }
+}
+
+@media screen and (width <= 1920px) {
+  :root {
+    --font-size-root: 22px;
+  }
+}
+
+@media screen and (width <= 1680px) {
+  :root {
+    --font-size-root: 18px;
+  }
+}
+
+@media screen and (width <= 1440px) {
+  :root {
+    --font-size-root: 16px;
+  }
 }

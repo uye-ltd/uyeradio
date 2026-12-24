@@ -1,0 +1,16 @@
+.panel {
+  position: relative;
+  top: 3vh;
+  z-index: var(--z-overlay);
+  float: right;
+  width: 33vh;
+  height: 33vh;
+  padding: var(--space-scroll);
+}
+
+.content {
+  overflow: auto;
+  height: 33vh;
+  font-size: var(--font-size-md);
+  text-shadow: var(--shadow-list-text);
+}

@@ -1,0 +1,23 @@
+.row {
+  position: relative;
+  display: inline-flex;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.row[data-variant='form'] {
+  vertical-align: baseline;
+}
+
+.row[data-variant='centered'] {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-word);
+}
+
+.end {
+  display: flex;
+  width: 105px;
+  align-items: center;
+  justify-content: center;
+}

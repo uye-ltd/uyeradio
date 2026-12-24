@@ -6,7 +6,7 @@ Infrastructure without business knowledge. It has segments instead of slices, an
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api/`         | `createApiClient()`, `ApiError`, and the generated SDK, types, and Zod schemas (`generated/`, never edited by hand)                                           |
 | `config/`      | The runtime config schema and `readAppConfig()`. Document each new key with `.describe()` and in `.env.example`                                               |
-| `lib/<name>/`  | Framework helpers: `logger` (the `Logger` port), `react` (`createRequiredContext`), `web-vitals`                                                              |
+| `lib/<name>/`  | Framework helpers: `logger` (the `Logger` port), `link` (`AppLink`, connected to the router by `app`), `react` (`createRequiredContext`), `web-vitals`        |
 | `ui/`          | The design-system components: CSS Modules over Base UI primitives, tokens only, accessible names required. Components use tokens from `app/styles/tokens.css` |
 | `mocks/`       | MSW handlers and in-memory data implementing `openapi/openapi.json` (shared by dev, tests, and E2E)                                                           |
 | `mock-worker/` | Browser-only MSW startup, loaded lazily when `APP_ENABLE_MOCKS=true`                                                                                          |

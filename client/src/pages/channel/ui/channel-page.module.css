@@ -1,0 +1,40 @@
+.tags {
+  float: left;
+  width: 80%;
+}
+
+.tagLine {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.numberBox {
+  float: right;
+  width: 20%;
+}
+
+.number {
+  color: var(--color-channel-red);
+  font-size: var(--font-size-channel-number);
+}
+
+.number[data-color='blue'] {
+  color: var(--color-channel-blue);
+}
+
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.songSlot {
+  padding-top: var(--space-song-top);
+}
+
+.song {
+  font-size: var(--font-size-lg);
+}

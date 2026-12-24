@@ -1,0 +1,35 @@
+.slider {
+  width: 90px;
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  background: var(--color-control);
+  box-shadow: var(--shadow-button);
+}
+
+.slider::-webkit-slider-thumb {
+  width: 10px;
+  height: 20px;
+  margin-top: var(--space-thumb-lift);
+  appearance: none;
+  background: var(--color-text);
+  box-shadow: var(--shadow-button);
+}
+
+.slider::-moz-range-track {
+  height: 6px;
+  background: var(--color-control);
+}
+
+.slider::-moz-range-thumb {
+  width: 10px;
+  height: 20px;
+  border: none;
+  border-radius: 0;
+  background: var(--color-text);
+}

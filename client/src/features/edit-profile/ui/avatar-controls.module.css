@@ -1,0 +1,31 @@
+.number {
+  width: 6vw;
+  min-width: 100px;
+  margin: 0 var(--space-pad-x);
+  padding: var(--space-pad);
+  appearance: textfield;
+  border: none;
+  background-color: var(--color-control);
+  box-shadow: var(--shadow-button);
+  color: var(--color-text);
+  font-size: var(--font-size-button);
+  line-height: 1;
+  text-align: center;
+  text-shadow: var(--shadow-button-text);
+  cursor: pointer;
+}
+
+.number::-webkit-outer-spin-button,
+.number::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.number[data-active='true'] {
+  background-color: var(--color-control-active);
+}
+
+.number:hover {
+  background-color: var(--color-control-active);
+  color: var(--color-hover);
+}

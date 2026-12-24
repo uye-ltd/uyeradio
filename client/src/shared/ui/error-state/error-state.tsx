@@ -16,11 +16,7 @@ export function ErrorState({ title, message, onRetry }: ErrorStateProps): ReactN
     <div role="alert" className={styles.root}>
       <p className={styles.title}>{title}</p>
       {message !== undefined && <p className={styles.message}>{message}</p>}
-      {onRetry !== undefined && (
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
+      {onRetry !== undefined && <Button onClick={onRetry}>Try again</Button>}
     </div>
   );
 }

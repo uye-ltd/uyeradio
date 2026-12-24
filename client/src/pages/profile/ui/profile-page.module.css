@@ -1,0 +1,12 @@
+.name {
+  font-size: var(--font-size-lg);
+}
+
+.bio {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-bio);
+}
+
+.meta {
+  color: var(--color-text-muted);
+}

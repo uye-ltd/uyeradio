@@ -1,0 +1,100 @@
+.front,
+.midShade,
+.backShade {
+  position: relative;
+}
+
+.image,
+.midImage,
+.backImage {
+  user-select: none;
+}
+
+.image {
+  position: absolute;
+  z-index: var(--z-cover);
+  width: var(--column-width);
+  height: var(--column-width);
+}
+
+.midLayer {
+  position: absolute;
+  z-index: var(--z-mid);
+  width: 100%;
+  height: 96%;
+}
+
+.midColumn,
+.backColumn {
+  position: relative;
+  display: flex;
+  float: left;
+  height: 96vh;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.midColumn {
+  left: 7vw;
+  z-index: var(--z-mid);
+  width: 60vh;
+  min-width: 540px;
+}
+
+.midSlot {
+  height: 60vh;
+  flex: 0 0 60vh;
+}
+
+.midRest {
+  flex: 0 0 16vh;
+}
+
+.midShade {
+  filter: brightness(0.8);
+}
+
+.midImage {
+  position: relative;
+  z-index: var(--z-mid);
+  width: 60vh;
+  height: 60vh;
+  filter: blur(5px);
+}
+
+.backLayer {
+  position: absolute;
+  z-index: var(--z-back);
+  width: 120%;
+  height: 120%;
+  background-color: var(--color-bg);
+}
+
+.backColumn {
+  left: 25vw;
+  z-index: var(--z-back);
+  width: 89vh;
+  min-width: 800px;
+}
+
+.backSlot {
+  height: 89vh;
+  flex: 0 0 89vh;
+}
+
+.backRest {
+  flex: 0 0 33vh;
+}
+
+.backShade {
+  filter: brightness(0.15);
+}
+
+.backImage {
+  position: absolute;
+  z-index: var(--z-back);
+  width: 100vh;
+  height: 100vh;
+  border: var(--border-cover-back);
+  filter: blur(18px);
+}

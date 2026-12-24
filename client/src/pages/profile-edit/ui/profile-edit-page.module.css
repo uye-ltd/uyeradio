@@ -1,0 +1,6 @@
+/* Above the other column, which otherwise takes the clicks. */
+.info {
+  position: relative;
+  z-index: var(--z-info);
+  user-select: auto;
+}
