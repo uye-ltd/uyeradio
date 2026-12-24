@@ -1,6 +1,6 @@
 # Architecture and layer boundaries
 
-The service exposes `/live`, `/ready`, `/metrics`, and the `/api/v1` routes (none yet); it does not serve the client. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`).
+The service exposes `/live`, `/ready`, `/metrics`, the `/api/v1` public and private routes, the internal `/internal/tracks` webhook, and, only with a demo user, `/auth/` ([radio.md](radio.md)); it does not serve the client or the audio. Persistence is Postgres (`app/infra/db.py`, models in `app/infra/models.py`, Alembic revisions in `app/infra/migrations/`).
 
 ## Layers
 
@@ -41,8 +41,15 @@ Use cases raise service errors; `app/api/errors.py` renders them as RFC 9457 `ap
 | Error | Base class | HTTP status |
 | --- | --- | --- |
 | `ServiceError` | `Exception` | Base for expected use-case failures; has no handler of its own |
+| `UnauthorizedError` | `ServiceError` | 401 |
+| `ForbiddenError` | `ServiceError` | 403 |
 | `NotFoundError` | `ServiceError` | 404 |
 | `ConflictError` | `ServiceError` | 409 |
+| `TooLargeError` | `ServiceError` | 413 |
+| `InvalidInputError` | `ServiceError` | 422 |
+| `UnavailableError` | `ServiceError` | 503 |
+
+An error class with a `code` adds it to the problem body.
 
 Request validation failures return 422, other HTTP exceptions keep their status, and unhandled exceptions return 500; a missing or unavailable backend returns 503. Add a `ServiceError` subclass and one `ERROR_STATUS` entry in `app/api/errors.py` for each new kind of expected failure; subclasses inherit the status of the nearest mapped base class.
 
@@ -60,6 +67,10 @@ Tasks created during a request inherit its context, including the structlog `req
 ```python
 task = asyncio.create_task(worker(), context=contextvars.Context())
 ```
+
+## Background work
+
+`open_container()` starts the daily scheduler (`app/infra/scheduler.py`) and, on `SIGINT` or `SIGTERM`, ends the event streams before the server waits for open requests (`app/infra/signals.py`). The tools in `app/tools/` run the same adapters from the command line.
 
 ## Resource and transaction ownership
 

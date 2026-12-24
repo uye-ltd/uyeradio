@@ -12,6 +12,11 @@ Each HTTP request receives a UUID `X-Request-ID`. A valid incoming UUID is prese
 | `app_storage_available` | Latest database probe (`backend="postgres"`): 1 up, 0 down |
 | `app_database_operations_total` | Database operations by backend, operation, and result |
 | `app_database_operation_duration_seconds` | Duration histogram by backend and operation |
+| `app_icecast_up` | Latest Icecast status request: 1 answered, 0 failed; needs `UYERADIO_ICECAST_STATUS_URL` |
+| `app_channel_up` | 1 when the channel's mount is live, by `channel` |
+| `app_channel_listeners` | Listeners of the mount, by `channel` |
+| `app_channel_track_age_seconds` | Age of the current track, by `channel` |
+| `app_sse_connections` | Open event streams |
 
 The Prometheus client also exposes its default Python and process metrics. `/metrics` runs the same database probe as `/ready` before exporting. The two database operation metrics are recorded by `observe_database_operation()`; use it in repository adapters. Avoid raw paths, IDs, query text, or user data in labels. `/metrics` shares the application port: the client nginx does not proxy it, and it must stay off the public network. The container runs one worker, avoiding Prometheus multiprocess setup.
 

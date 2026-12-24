@@ -25,6 +25,7 @@ Channels with `crossfade` mix the last 10 seconds of a track with the start of t
 
 - Header `Authorization: Bearer <secret>`. The secret is `UYERADIO_STREAM_SECRET` in both containers.
 - Sent when a track starts, then every 30 seconds with the same body. Timeout 5 seconds, in the background, no retry besides the next repeat.
+- `server` must accept the host name of the URL: its `UYERADIO_ALLOWED_HOSTS` holds `server` besides the public name.
 - `204` on success, also for a repeat. `401` wrong secret, `404` unknown channel, `422` invalid body or a path outside the music directory.
 
 ```json
@@ -82,7 +83,7 @@ No login. nginx sends these paths straight to `server`, bypassing uye-gate.
 
 ## Private API
 
-Access token from uye-gate: audience `uyeradio-api`, identity `sub`, name in the claim `uyeradio_username` (2-32 characters, `^[A-Za-z0-9][A-Za-z0-9_-]*$`, unique ignoring case). Errors are problem+json, as in the rest of the server.
+Access token from uye-gate: audience `uyeradio-api`, identity `sub`, name in the claim `uyeradio_username` (2-32 characters, `^[A-Za-z0-9][A-Za-z0-9_-]*$`, unique ignoring case). Errors are problem+json, as in the rest of the server, with a `code` member where one is named below. Every `me` request can answer `403 username_required` and `409 username_taken`.
 
 | Request | Result |
 | --- | --- |
@@ -93,5 +94,7 @@ Access token from uye-gate: audience `uyeradio-api`, identity `sub`, name in the
 | `GET /api/v1/users/{username}/avatars/{1..3}` | Image, login required; 1 is the newest |
 
 Profile: `{"username", "bio", "avatars": ["url", "url", "url"], "tracks": [{"id", "title", "artist", "album", "year", "label", "channel_id", "saved_at"}]}`, tracks newest first. Avatar URLs carry a version parameter, so a change is visible at once.
+
+`PATCH` answers `422` for a long bio or an unknown library number (`invalid_field`) and an unreadable file (`invalid_image`), and `413` for a file over 4 MiB (`image_too_large`); nothing changes then. An empty `bio` clears it; omit `avatar_number` to keep the picture.
 
 If both `avatar_number` and `avatar_file` are sent, the file wins; an avatar change shifts 1 to 2 and 2 to 3 once.

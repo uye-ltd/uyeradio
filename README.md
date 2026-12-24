@@ -35,6 +35,10 @@ Git hooks: `pnpm --dir client exec lefthook install`.
 
 Server settings are `UYERADIO_*` variables, listed in [server/.env.example](server/.env.example). Client settings are `APP_*` variables, listed in [client/.env.example](client/.env.example).
 
+## Running the radio
+
+Local login without Keycloak: set `UYERADIO_DEV_USER` in `server/.env`. Playlists, avatars and directories are described in [server/docs/radio.md](server/docs/radio.md).
+
 ## Credentials
 
 ### Postgres
@@ -43,3 +47,13 @@ Server settings are `UYERADIO_*` variables, listed in [server/.env.example](serv
 
 1. Local development: `docker compose up -d postgres` creates both roles with the passwords in `server/.env.example`. To change them, set `UYERADIO_POSTGRES_PASSWORD`, `UYERADIO_OWNER_PASSWORD`, and `UYERADIO_APP_PASSWORD` before the first start, while the volume is empty.
 2. Production: generate a password for each role with `openssl rand -hex 32`, create the roles and the `uyeradio` database as [scripts/postgres/init-tenant.sh](scripts/postgres/init-tenant.sh) does, and put both DSNs in the server's secret environment. Never commit them.
+
+### Stream secret
+
+`UYERADIO_STREAM_SECRET` lets liquidsoap report tracks to the server.
+
+1. Generate it with `openssl rand -hex 32`.
+2. Put the same value into the secret environment of the `server` and `liquidsoap` containers; for local work, into `server/.env`.
+3. Never commit it. To rotate it, change both and recreate the two containers.
+
+Without it the server refuses every report.

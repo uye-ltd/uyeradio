@@ -1,6 +1,6 @@
 # Tests
 
-- `tests/` mirrors the layers: `tests/api/`, `tests/core/`, `tests/config/`, `tests/infra/`, plus `services` as that layer gains use cases.
+- `tests/` mirrors the layers: `tests/api/`, `tests/core/`, `tests/config/`, `tests/infra/`, `tests/services/`, and `tests/tools/`; `tests/fakes.py`, `tests/media.py` and `tests/realm.py` hold the fakes, tiny media files and a fake Keycloak.
 - Tests run in parallel (pytest-xdist) and in random order (pytest-randomly); warnings are errors and each test has a 30-second timeout. `poe test` enforces 95% branch coverage. Reproduce an order-dependent failure serially with `uv run pytest -n 0 -p randomly --randomly-seed=<seed>`, using the seed pytest prints; under xdist the seed alone does not reproduce the order.
 - Shared fixtures live in `tests/conftest.py`. Autouse fixtures remove `UYERADIO_*` variables, point `HOME` at a temporary directory, run each test in a temporary working directory (so a local `.env` is not read), and restore logging and structlog configuration. Use `app`, `client`, and `settings` for HTTP tests.
 - `tests/test_package.py` imports `app` and `app.main` in fresh interpreters and checks that import reads no `.env` and configures no logging; a further test imports every module found by `pkgutil.walk_packages` and runs the same checks.

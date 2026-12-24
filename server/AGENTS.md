@@ -80,5 +80,6 @@ config    src/app/config/        Pydantic Settings and environment loading
 | Working in `src/app/core/` | [Core guide](docs/agents/src/app/core.md) |
 | ORM models, `src/app/infra/migrations/`, Alembic | [Migrations guide](docs/agents/migrations.md) |
 | Working in `tests/` | [Test guide](docs/agents/tests.md) |
+| Channels, webhook, covers, playlists, avatars, demo login | [Radio](docs/radio.md) and the [streaming contract](../docs/agents/streaming.md) |
 | Working in `docs/` or Markdown docs | [Docs guide](docs/agents/docs.md) |
 | Dependencies, `pyproject.toml`, `uv.lock` | [Dependency guide](docs/agents/pyproject.md) |
