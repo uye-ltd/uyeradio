@@ -9,7 +9,17 @@ describe('frame', () => {
     render(
       <Sidebar
         random={() => 0}
-        channels={[{ id: 2, color: 'red', tags: ['a', 'b'], current: null, covers: [] }]}
+        channels={[
+          {
+            id: 2,
+            slug: 'b',
+            streamUrl: '/stream/b',
+            color: 'red',
+            tags: ['a', 'b'],
+            current: null,
+            covers: [],
+          },
+        ]}
       />,
     );
 

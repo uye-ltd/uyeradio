@@ -7,12 +7,12 @@
 ```bash
 mise install
 pnpm install
-pnpm dev           # http://127.0.0.1:8021, /api proxied to FastAPI at http://127.0.0.1:8020
+pnpm dev           # http://127.0.0.1:8021; /api and /auth go to FastAPI on 8020, /stream to Icecast on 8023
 ```
 
 Activate mise in your shell (`eval "$(mise activate zsh)"` in `~/.zshrc`) so `pnpm` and `node` are on `PATH`.
 
-Set `DEV_API_PROXY_TARGET` in `.env` to proxy `/api` elsewhere, or `APP_ENABLE_MOCKS=true` to serve the API from MSW without a backend.
+Set `DEV_API_PROXY_TARGET` (`/api`, `/auth`) or `DEV_STREAM_PROXY_TARGET` (`/stream`) in `.env` to proxy elsewhere, or `APP_ENABLE_MOCKS=true` to serve the API from MSW without a backend.
 
 ## Commands
 

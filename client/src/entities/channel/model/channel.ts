@@ -11,8 +11,12 @@ export interface NowPlaying {
 export interface Channel {
   /** Positive integer used in page addresses. */
   readonly id: number;
+  /** Name of the channel's stream mount. */
+  readonly slug: string;
   readonly color: 'red' | 'blue';
   readonly tags: readonly string[];
+  /** Address of the audio stream. */
+  readonly streamUrl: string;
   readonly current: NowPlaying | null;
   /** Cover addresses, newest first: the current track, then the two before it. */
   readonly covers: readonly string[];

@@ -10,7 +10,7 @@ import styles from './welcome-page.module.css';
 
 export interface WelcomePageProps {
   readonly channels: readonly { readonly id: number }[];
-  readonly session: Session | null;
+  readonly session: Session | null | undefined;
 }
 
 /** Title screen at `/`. */

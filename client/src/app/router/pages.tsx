@@ -1,50 +1,25 @@
-import { useParams } from '@tanstack/react-router';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { ChannelPage } from '@/pages/channel';
+import { useChannels } from '@/entities/channel';
+import { useSession } from '@/entities/user';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
-import { ProfilePage } from '@/pages/profile';
-import { ProfileEditPage } from '@/pages/profile-edit';
 import { WelcomePage } from '@/pages/welcome';
 
-/*
- * Route screens without data: a visitor and an empty channel list, until the server's channels,
- * session, and profiles are wired in.
- */
-
 export function WelcomeRoute(): ReactNode {
-  return <WelcomePage channels={[]} session={null} />;
+  const { data: channels = [] } = useChannels();
+  return <WelcomePage channels={channels} session={useSession()} />;
 }
 
 export function HomeRoute(): ReactNode {
-  return <HomePage session={null} />;
+  return <HomePage session={useSession()} />;
 }
 
-export function ChannelRoute(): ReactNode {
-  const { channelId } = useParams({ from: '/frame/channel/$channelId' });
-  return /^[1-9]\d*$/.test(channelId) ? (
-    <ChannelPage
-      channelId={Number(channelId)}
-      channel={null}
-      session={null}
-      player={{ playing: false, volume: 1 }}
-      save={{ disabled: false }}
-    />
-  ) : (
-    <NotFoundPage />
-  );
-}
-
-export function ProfileRoute(): ReactNode {
-  const { username } = useParams({ from: '/frame/user/$username' });
-  return <ProfilePage username={username} session={null} profile={null} />;
-}
-
-export function ProfileEditRoute(): ReactNode {
-  return <ProfileEditPage profile={null} />;
-}
-
+/** 404 that offers a random channel, as the original does. */
 export function NotFoundRoute(): ReactNode {
-  return <NotFoundPage />;
+  const { data: channels = [] } = useChannels();
+  const [choice] = useState(() => Math.random());
+  const channel = channels[Math.floor(choice * channels.length)];
+  return <NotFoundPage {...(channel ? { elsewhere: `/channel/${String(channel.id)}` } : {})} />;
 }

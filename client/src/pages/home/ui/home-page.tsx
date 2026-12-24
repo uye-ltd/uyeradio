@@ -7,7 +7,7 @@ import { ButtonRow, Column, HeroArt, HeroBackdrop, InfoBlock, Stage } from '@/sh
 import styles from './home-page.module.css';
 
 /** About the station. */
-export function HomePage({ session }: { readonly session: Session | null }): ReactNode {
+export function HomePage({ session }: { readonly session: Session | null | undefined }): ReactNode {
   return (
     <Stage>
       <Column

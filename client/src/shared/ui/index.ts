@@ -5,6 +5,7 @@ export { Column, type ColumnProps, InfoBlock, Stage } from './columns';
 export { BackCovers, type CoverProps, FrontCover, type SleeveColor } from './cover-stack';
 export { ErrorState, type ErrorStateProps } from './error-state';
 export { HeroArt, HeroBackdrop } from './hero-stack';
+export { Notice, NoticeArea, type NoticeProps } from './notice';
 export { Spinner } from './spinner';
 export { TrackPanel } from './track-panel';
 export { VolumeSlider, type VolumeSliderProps } from './volume-slider';

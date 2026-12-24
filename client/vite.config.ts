@@ -11,9 +11,11 @@ import { readSecurityHeaders } from './scripts/security-headers.ts';
 import { APP_NAME } from './src/shared/config/app-name.ts';
 
 export default defineConfig(({ mode }) => {
-  // FastAPI backend used by the dev server unless `APP_ENABLE_MOCKS=true`.
-  const apiProxyTarget =
-    loadEnv(mode, process.cwd(), 'DEV_')['DEV_API_PROXY_TARGET'] ?? 'http://127.0.0.1:8020';
+  // Backends of the dev server unless `APP_ENABLE_MOCKS=true`: FastAPI, which also plays the
+  // gateway for `/auth`, and Icecast.
+  const devEnv = loadEnv(mode, process.cwd(), 'DEV_');
+  const apiProxyTarget = devEnv['DEV_API_PROXY_TARGET'] ?? 'http://127.0.0.1:8020';
+  const streamProxyTarget = devEnv['DEV_STREAM_PROXY_TARGET'] ?? 'http://127.0.0.1:8023';
 
   // What the production nginx sends.
   const securityHeaders = readSecurityHeaders();
@@ -40,9 +42,18 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       port: 8021,
       strictPort: true,
-      proxy: { '/api': { target: apiProxyTarget, changeOrigin: true } },
+      // Events pass unbuffered: the server does not compress them, and the proxy streams.
+      proxy: {
+        '^/(api|auth)/': { target: apiProxyTarget, changeOrigin: true },
+        '^/stream/': {
+          target: streamProxyTarget,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/stream/, ''),
+        },
+      },
     },
-    preview: { port: 4173, strictPort: true, headers: securityHeaders },
+    // The preview serves the build alone, without the dev server's proxy.
+    preview: { port: 4173, strictPort: true, headers: securityHeaders, proxy: {} },
     build: {
       target: 'es2024',
       // Set to 'hidden' when an error tracker uploads source maps; the server package then must not ship them.

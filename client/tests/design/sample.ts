@@ -17,6 +17,8 @@ const CURRENT = {
 export const CHANNELS: readonly Channel[] = [
   {
     id: 1,
+    slug: 'traumprinz',
+    streamUrl: '/stream/traumprinz',
     color: 'blue',
     tags: [
       'traumprinz',
@@ -33,6 +35,8 @@ export const CHANNELS: readonly Channel[] = [
   },
   {
     id: 2,
+    slug: 'yurets',
+    streamUrl: '/stream/yurets',
     color: 'red',
     tags: [
       'yurets collection',
@@ -52,7 +56,7 @@ export const CHANNELS: readonly Channel[] = [
 /** The original title screen listed three channels; a third keeps its block the same height. */
 export const TITLE_CHANNELS = [...CHANNELS, { id: 3 }];
 
-const TRACKS: readonly Omit<SavedTrack, 'id'>[] = [
+const TRACKS: readonly Omit<SavedTrack, 'id' | 'label' | 'channelId' | 'savedAt'>[] = [
   { title: 'Lost House Anthem', artist: 'DJ Metatron', album: '2 the Sky', year: '2015' },
   { title: 'Gone', artist: 'Traumprinz', album: 'Mothercave', year: '2014' },
   {
@@ -72,5 +76,8 @@ export const PROFILE: Profile = {
   tracks: Array.from({ length: 14 }, (_, index) => ({
     ...(TRACKS[index % TRACKS.length] as SavedTrack),
     id: `t${String(index)}`,
+    label: '',
+    channelId: 1,
+    savedAt: '2026-01-01T00:00:00Z',
   })),
 };

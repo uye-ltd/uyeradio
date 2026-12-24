@@ -16,7 +16,7 @@ import styles from './profile-page.module.css';
 
 export interface ProfilePageProps {
   readonly username: string;
-  readonly session: Session | null;
+  readonly session: Session | null | undefined;
   /** Null until it arrives. */
   readonly profile: Profile | null;
 }

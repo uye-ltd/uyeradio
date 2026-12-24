@@ -1,22 +1,18 @@
 import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
 import type { RouterHistory } from '@tanstack/react-router';
 
+import { channelQueries } from '@/entities/channel';
 import { APP_NAME } from '@/shared/config';
 import { Spinner } from '@/shared/ui';
 
 import type { AppDependencies } from '../composition/dependencies';
-import { FrameLayout } from '../layouts/frame-layout';
 import { RootLayout } from '../layouts/root-layout';
 import { RouteError } from '../layouts/route-error';
 
-import {
-  ChannelRoute,
-  HomeRoute,
-  NotFoundRoute,
-  ProfileEditRoute,
-  ProfileRoute,
-  WelcomeRoute,
-} from './pages';
+import { ChannelRoute } from './channel-route';
+import { FrameRoute } from './frame-route-component';
+import { HomeRoute, NotFoundRoute, WelcomeRoute } from './pages';
+import { ProfileEditRoute, ProfileRoute } from './profile-routes';
 
 /** `head` option that sets the document title; the deepest matched route wins. */
 const title = (page?: string) => () => ({
@@ -44,7 +40,7 @@ const welcomeRoute = createRoute({
 const frameRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'frame',
-  component: FrameLayout,
+  component: FrameRoute,
 });
 
 const homeRoute = createRoute({
@@ -57,6 +53,11 @@ const channelRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: '/channel/$channelId',
   head: ({ params }) => title(`CHANNEL ${params.channelId}`)(),
+  // The channel's colour should be known before the page is drawn; errors are shown as a notice.
+  loader: ({ context }) =>
+    context.queryClient
+      .query(channelQueries.list(context.channelRepository))
+      .catch(() => undefined),
   component: ChannelRoute,
 });
 

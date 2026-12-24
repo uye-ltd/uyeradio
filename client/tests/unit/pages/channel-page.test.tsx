@@ -7,6 +7,8 @@ import { ChannelPage } from '@/pages/channel';
 
 const CHANNEL: Channel = {
   id: 1,
+  slug: 'traumprinz',
+  streamUrl: '/stream/traumprinz',
   color: 'blue',
   tags: ['lost house', 'planet uterus'],
   current: {

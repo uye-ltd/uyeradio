@@ -19,7 +19,8 @@ export interface SaveControls {
 }
 
 export interface ChannelActionsProps {
-  readonly session: Session | null;
+  /** Undefined while unknown. */
+  readonly session: Session | null | undefined;
   readonly player: PlayerControls;
   readonly save: SaveControls;
 }
@@ -31,7 +32,7 @@ export function ChannelActions({ session, player, save }: ChannelActionsProps): 
       <Button part="button-play" onClick={player.onToggle}>
         {player.playing ? 'stop' : 'play'}
       </Button>
-      {session !== null && (
+      {typeof session?.username === 'string' && (
         <Button part="button-save" onClick={save.onSave} disabled={save.disabled}>
           save
         </Button>

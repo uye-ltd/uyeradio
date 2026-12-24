@@ -11,6 +11,12 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  // Script tests run without a DOM.
+  if (typeof window !== 'undefined') {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  }
+
   // Unexpected warnings and errors fail the test, like `filterwarnings = error` in pytest.
   for (const method of ['warn', 'error'] as const) {
     vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {

@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
-import { SessionLinks } from '@/entities/user';
+import { LogOutContext, SessionLinks } from '@/entities/user';
 
 const links = (): (string | null)[] =>
   screen.getAllByRole('link').map((link) => link.getAttribute('href'));
@@ -11,14 +12,30 @@ describe('SessionLinks', () => {
     render(<SessionLinks session={null} />);
 
     expect(screen.getByRole('link', { name: 'sign_up' })).toBeVisible();
-    expect(links()).toEqual(['/auth/register', '/auth/login']);
+    expect(links()).toEqual(['/auth/register?next=%2F', '/auth/login?next=%2F']);
   });
 
-  it('offers a listener the profile and log out', () => {
-    render(<SessionLinks session={{ username: 'a b' }} />);
+  it('offers a listener the profile and log out', async () => {
+    const logOut = vi.fn();
+    render(
+      <LogOutContext value={logOut}>
+        <SessionLinks session={{ username: 'a b' }} />
+      </LogOutContext>,
+    );
 
-    expect(screen.getByRole('link', { name: 'profile' })).toBeVisible();
-    expect(links()).toEqual(['/user/a%20b', '/auth/logout']);
+    expect(links()).toEqual(['/user/a%20b']);
+    await userEvent.click(screen.getByRole('button', { name: 'log_out' }));
+    expect(logOut).toHaveBeenCalledOnce();
+  });
+
+  it('offers only log out without an accepted name, and nothing while unknown', () => {
+    const { rerender } = render(<SessionLinks session={{ username: null }} />);
+    expect(screen.getByRole('button', { name: 'log_out' })).toBeVisible();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+    rerender(<SessionLinks session={undefined} />);
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('leads to the form on the own profile', () => {

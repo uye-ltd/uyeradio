@@ -1,5 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
+import { createHttpChannelRepository } from '@/entities/channel';
+import type { ChannelRepository, EventSourceFactory } from '@/entities/channel';
+import { createHttpUserRepository } from '@/entities/user';
+import type { UserRepository } from '@/entities/user';
+import { createPlayer } from '@/features/play-channel';
+import type { AudioLike, Player } from '@/features/play-channel';
 import { createApiClient, isTransientError } from '@/shared/api';
 import type { ApiClient } from '@/shared/api';
 import type { AppConfig } from '@/shared/config';
@@ -10,6 +16,15 @@ export interface AppDependencies {
   readonly logger: Logger;
   readonly queryClient: QueryClient;
   readonly apiClient: ApiClient;
+  readonly channelRepository: ChannelRepository;
+  readonly userRepository: UserRepository;
+  readonly player: Player;
+}
+
+/** Browser facilities that tests replace. */
+export interface Platform {
+  readonly createEventSource?: EventSourceFactory;
+  readonly createAudio?: () => AudioLike;
 }
 
 /** Creates a query client that logs failed queries and mutations. */
@@ -36,10 +51,18 @@ export function createQueryClient(logger: Logger): QueryClient {
 }
 
 /** Composition root: binds ports to adapters for the running application. */
-export function createDependencies(config: AppConfig, logger: Logger): AppDependencies {
+export function createDependencies(
+  config: AppConfig,
+  logger: Logger,
+  platform: Platform = {},
+): AppDependencies {
+  const apiClient = createApiClient({ baseUrl: config.apiBaseUrl });
   return {
     logger,
     queryClient: createQueryClient(logger),
-    apiClient: createApiClient({ baseUrl: config.apiBaseUrl }),
+    apiClient,
+    channelRepository: createHttpChannelRepository(apiClient, logger, platform.createEventSource),
+    userRepository: createHttpUserRepository(apiClient),
+    player: createPlayer(platform.createAudio),
   };
 }

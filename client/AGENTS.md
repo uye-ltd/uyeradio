@@ -14,7 +14,7 @@ Tool versions come from `mise.toml` (`mise install`). Every task is a pnpm scrip
 
 ```bash
 pnpm install --frozen-lockfile   # install
-pnpm dev                         # dev server on 127.0.0.1:8021, /api proxied to FastAPI on 127.0.0.1:8020
+pnpm dev                         # dev server on 127.0.0.1:8021, proxying /api and /auth to FastAPI (8020), /stream to Icecast (8023)
 pnpm check                       # fmt:check, typecheck, lint, lint:css, lint:arch, lint:dead, api:check, test (coverage)
 
 pnpm fmt / pnpm fmt:check        # Prettier

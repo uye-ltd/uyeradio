@@ -11,8 +11,26 @@ const PROFILE: Profile = {
   bio: 'digging',
   avatars: ['/a/1', '/a/2', '/a/3'],
   tracks: [
-    { id: 't1', title: 'Gone', artist: 'Traumprinz', album: 'Mothercave', year: '2014' },
-    { id: 't2', title: 'Heaven', artist: 'DJ Healer', album: 'Nothing 2 Loose', year: '2018' },
+    {
+      id: 't1',
+      title: 'Gone',
+      artist: 'Traumprinz',
+      album: 'Mothercave',
+      year: '2014',
+      label: '',
+      channelId: 1,
+      savedAt: '2026-01-01T00:00:00Z',
+    },
+    {
+      id: 't2',
+      title: 'Heaven',
+      artist: 'DJ Healer',
+      album: 'Nothing 2 Loose',
+      year: '2018',
+      label: '',
+      channelId: 1,
+      savedAt: '2026-01-01T00:00:00Z',
+    },
   ],
 };
 

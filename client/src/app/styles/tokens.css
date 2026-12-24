@@ -69,6 +69,7 @@
   --border-cover-mask: 10px solid var(--color-bg);
   --border-cover-back: 20px solid var(--color-bg);
   --border-spinner: 3px solid var(--color-control);
+  --border-notice: 1px solid var(--color-control);
   --radius-round: 50%;
   --outline-focus: 2px solid var(--color-focus);
 
@@ -93,6 +94,7 @@
   --z-sidebar: 20;
   --z-footer: 30;
   --z-info: 100;
+  --z-notice: 110;
 
   --sidebar-min-width: 288px;
   --column-width: 50vh;

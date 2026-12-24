@@ -80,7 +80,15 @@ Do not copy server data into Zustand. Invalidate query keys after a mutation (`<
 
 `createApiClient()` in `shared/api` adds an `X-Request-ID` header to every request. It throws error responses as `ApiError`, which carries RFC 9457 problem details, and failed `fetch` calls as `NetworkError`. Response validation errors are rethrown unchanged. `getErrorMessage()` turns any of them into text for the user; never render `error.message` directly.
 
-The contract comes from the server: `/live` and `/ready` so far. MSW handlers in `shared/mocks` implement it.
+The contract comes from the server. MSW handlers in `shared/mocks` implement it, with a mock backend that holds the state, the event stream, and a silent stream. The gateway's `POST /auth/logout` is outside the schema.
+
+## Session, live data, and player
+
+- `GET /api/v1/me` tells a visitor (`401`), a refused name (`403 username_required`, `409 username_taken`), and a listener apart. Logins and registrations are navigations to `/auth/login` and `/auth/register` with `next`.
+- `login_error` in the address is shown once and removed; nothing starts a login by itself.
+- The channel list is one query; `useChannelFeed()` in the root layout writes the server-sent events into it.
+- The player (`features/play-channel`) is created in the composition root, so it outlives the pages. It connects on `play`, drops the request on `stop`, reconnects with backoff after an error, an end, or 10 seconds of silence, and feeds Media Session. The volume and the saved play of each channel are kept in `localStorage`.
+- A framed route whose channel or listener does not exist renders `Missing`, which shows the 404 page in place of the frame without unmounting the application.
 
 ## Errors and logging
 

@@ -1,0 +1,29 @@
+.area {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: var(--z-notice);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.notice {
+  display: flex;
+  width: max-content;
+  max-width: 90vw;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-title);
+  margin-top: var(--space-footer);
+  padding: var(--space-pad);
+  border: var(--border-notice);
+  background-color: var(--color-bg);
+  font-size: var(--font-size-md);
+}
+
+.message {
+  color: var(--color-text);
+}
