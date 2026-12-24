@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import override
@@ -13,7 +14,7 @@ from app.services.radio import (
     TrackTags,
     UnknownChannelError,
 )
-from tests.fakes import FakeCovers, FakeLibrary, FakeStore, play
+from tests.fakes import FakeCovers, FakeLibrary, FakeStore
 
 BLUE = Channel(1, "blue", "blue", ("a",))
 RED = Channel(2, "red", "red", ())
@@ -82,23 +83,48 @@ async def test_states_keep_three_plays(radio: Radio) -> None:
     blue, red = await radio.states()
 
     assert [p.path for p in blue.plays] == ["/music/4.mp3", "/music/3.mp3", "/music/2.mp3"]
-    assert red.plays == []
+    assert red.plays == ()
 
 
-async def test_a_play_stored_meanwhile_is_not_announced(store: FakeStore) -> None:
-    class RacingCovers(FakeCovers):
+async def test_simultaneous_repeats_are_announced_once(store: FakeStore) -> None:
+    class SlowCovers(FakeCovers):
         @override
         async def cover_for(self, file: Path, key: str) -> str:
-            store.plays.append(play(path="/music/a.mp3"))
+            await both.wait()
             return "d" * 64
 
-    radio = Radio([BLUE], store.unit_of_work, FakeLibrary(), RacingCovers())
+    both = asyncio.Barrier(2)
+    radio = Radio([BLUE], store.unit_of_work, FakeLibrary(), SlowCovers())
 
     async with radio.listen() as (_, subscription):
-        await radio.report(report())
+        await asyncio.gather(radio.report(report()), radio.report(report()))
+        first = await subscription.get()
         radio.close()
 
+        assert first is not None
+        assert [p.path for p in first.plays] == ["/music/a.mp3"]
         assert await subscription.get() is None
+    assert len(store.plays) == 1
+
+
+async def test_a_repeat_announces_what_a_failure_kept_back(
+    radio: Radio, store: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(*_: object) -> None:
+        raise OSError("the database is gone")
+
+    async with radio.listen() as (_, subscription):
+        with monkeypatch.context() as broken:
+            broken.setattr("tests.fakes.FakePlays.recent", fail)
+            with pytest.raises(OSError, match="gone"):
+                await radio.report(report())
+        assert len(store.plays) == 1
+
+        await radio.report(report())
+        change = await asyncio.wait_for(subscription.get(), 1)
+
+    assert change is not None
+    assert [p.path for p in change.plays] == ["/music/a.mp3"]
 
 
 async def test_text_is_cleaned(radio: Radio, store: FakeStore) -> None:

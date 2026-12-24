@@ -174,6 +174,9 @@ class Radio:
         # Held while a state is read and published, so listeners never go back in time.
         self._publishing = asyncio.Lock()
 
+        # What every listener knows about a channel at least; a different state is still to be sent.
+        self._announced: dict[str, ChannelState] = {}
+
     @property
     def listeners(self) -> int:
         """Number of open event streams."""
@@ -185,7 +188,7 @@ class Radio:
         return tuple(self._channels.values())
 
     async def report(self, report: TrackReport) -> None:
-        """Store a track that started; a repeat of the same report changes nothing."""
+        """Store a track that started, and tell the listeners unless they know it already."""
         channel = self._channels.get(report.channel)
         if channel is None:
             raise UnknownChannelError(report.channel)
@@ -194,26 +197,12 @@ class Radio:
             raise OutsideLibraryError
 
         async with self._unit_of_work() as uow:
-            if await uow.plays.exists(channel.id, report.started_at, report.path):
-                return
+            known = await uow.plays.exists(channel.id, report.started_at, report.path)
+        if not known:
+            await self._store(channel, report, file)
 
-        # No transaction is open while the file is read.
-        key = f"{channel.slug}\n{report.started_at.isoformat()}\n{report.path}"
-        play = Play(
-            id=uuid4(),
-            channel_id=channel.id,
-            path=report.path,
-            started_at=report.started_at,
-            cover=await self._covers.cover_for(file, key),
-            tags=clean_tags(report.tags),
-        )
-        async with self._unit_of_work() as uow:
-            added = await uow.plays.add(play)
-            await uow.commit()
-
-        if added:
-            async with self._publishing:
-                self._events.publish(await self._state(channel))
+        # A repeat makes up for an announcement that failed after the play was stored.
+        await self._announce(channel)
 
     async def states(self) -> Sequence[ChannelState]:
         """Return every channel with its recent plays."""
@@ -229,6 +218,8 @@ class Radio:
             async with self._publishing:
                 subscription = self._events.subscribe()
                 states = await self.states()
+                for state in states:
+                    self._announced.setdefault(state.channel.slug, state)
             yield states, subscription
         finally:
             if subscription is not None:
@@ -246,6 +237,29 @@ class Radio:
             await uow.commit()
         return plays, await self._covers.prune(used)
 
+    async def _store(self, channel: Channel, report: TrackReport, file: Path) -> None:
+        # No transaction is open while the file is read.
+        key = f"{channel.slug}\n{report.started_at.isoformat()}\n{report.path}"
+        play = Play(
+            id=uuid4(),
+            channel_id=channel.id,
+            path=report.path,
+            started_at=report.started_at,
+            cover=await self._covers.cover_for(file, key),
+            tags=clean_tags(report.tags),
+        )
+        async with self._unit_of_work() as uow:
+            await uow.plays.add(play)
+            await uow.commit()
+
+    async def _announce(self, channel: Channel) -> None:
+        async with self._publishing:
+            state = await self._state(channel)
+            if state != self._announced.get(channel.slug):
+                self._events.publish(state)
+                self._announced[channel.slug] = state
+
     async def _state(self, channel: Channel) -> ChannelState:
         async with self._unit_of_work() as uow:
-            return ChannelState(channel, await uow.plays.recent(channel.id, RECENT_PLAYS))
+            plays = await uow.plays.recent(channel.id, RECENT_PLAYS)
+        return ChannelState(channel, tuple(plays))
