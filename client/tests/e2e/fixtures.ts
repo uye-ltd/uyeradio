@@ -16,7 +16,10 @@ export const test = base.extend<{
         }
       };
       page.on('console', (message) => {
-        if (message.type() === 'error') {
+        // The browser reports the 401 that tells a visitor from a listener.
+        const anonymous =
+          message.location().url.endsWith('/api/v1/me') && message.text().includes('401');
+        if (message.type() === 'error' && !anonymous) {
           record(message.text());
         }
       });

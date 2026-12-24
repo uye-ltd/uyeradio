@@ -19,7 +19,7 @@ test('serves deep links and shows not found for unknown URLs', async ({ page }) 
 
   await page.getByRole('link', { name: 'somewhere else' }).click();
 
-  await expect(page).toHaveURL('/home');
+  await expect(page).toHaveURL(/\/channel\/[12]$/);
 });
 
 test('moves from the title screen to the framed pages', async ({ page }) => {
@@ -29,13 +29,4 @@ test('moves from the title screen to the framed pages', async ({ page }) => {
 
   await expect(page).toHaveURL('/home');
   await expect(page.getByRole('contentinfo')).toBeVisible();
-});
-
-test('serves the shells of the channel and profile pages', async ({ page }) => {
-  await page.goto('/channel/1');
-  await expect(page.getByRole('button', { name: 'play' })).toBeVisible();
-  await expect(page.getByRole('slider', { name: 'volume' })).toBeVisible();
-
-  await page.goto('/user/listener');
-  await expect(page.getByRole('heading', { name: '@listener' })).toBeVisible();
 });

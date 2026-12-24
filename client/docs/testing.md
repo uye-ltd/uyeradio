@@ -24,7 +24,7 @@ Test components by role and accessible name (`getByRole('button', { name: 'Go ho
 
 ## End-to-end tests
 
-Playwright runs `tests/e2e/*.spec.ts` in Chromium against the production bundle served by `vite preview`, with the API mocked by MSW, or against the image named by `E2E_BASE_URL`. `security-headers.spec.ts` checks that both send the headers of `nginx/security-headers.conf.template`. Every test fails on browser console errors and uncaught exceptions. `@axe-core/playwright` checks pages for WCAG 2.2 AA violations. A test that expects a browser error lists it with `test.use({ allowedBrowserErrors: [/pattern/] })`.
+Playwright runs `tests/e2e/*.spec.ts` in Chromium against the production bundle served by `vite preview`, with the API mocked by MSW, or against the image named by `E2E_BASE_URL`. `security-headers.spec.ts` checks that both send the headers of `nginx/security-headers.conf.template`. Every test fails on browser console errors and uncaught exceptions. `@axe-core/playwright` checks pages for WCAG 2.2 AA violations. The console message for the `401` of `/api/v1/me` is expected from a visitor. Mocks sign in through `sessionStorage` (`uyeradio:mock-session`), and `POST /__mock__/tracks/<channel>` changes the track. Against an image, start it with `APP_ENABLE_MOCKS=true`. A test that expects a browser error lists it with `test.use({ allowedBrowserErrors: [/pattern/] })`.
 
 ```bash
 pnpm exec playwright install chromium   # once
