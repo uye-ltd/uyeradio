@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app.config import DatabaseSettings, Settings
+from app.config import DatabaseSettings, ScheduleSettings, Settings
 from app.infra.db import Database, upgrade_database
 from app.main import create_app
 from tests import postgres
@@ -128,8 +128,13 @@ def restore_logging() -> Iterator[None]:
 
 @pytest.fixture
 def settings(database_settings: DatabaseSettings) -> Settings:
-    """Provide settings for an isolated test application."""
-    return Settings(environment="test", database=database_settings)
+    """Provide settings for an isolated test application, without the daily jobs."""
+    return Settings(
+        environment="test",
+        database=database_settings,
+        # A test that closes the database would strand the connection of a job.
+        schedule=ScheduleSettings(enabled=False),
+    )
 
 
 @pytest.fixture
