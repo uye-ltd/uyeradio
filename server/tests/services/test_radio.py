@@ -8,6 +8,8 @@ import pytest
 from app.services.channels import Channel
 from app.services.radio import (
     MAX_TEXT_LENGTH,
+    SILENCE_CHECK_SECONDS,
+    SILENCE_SECONDS,
     OutsideLibraryError,
     Radio,
     TrackReport,
@@ -125,6 +127,93 @@ async def test_a_repeat_announces_what_a_failure_kept_back(
 
     assert change is not None
     assert [p.path for p in change.plays] == ["/music/a.mp3"]
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+async def test_a_channel_without_reports_falls_silent_and_comes_back(
+    store: FakeStore, covers: FakeCovers
+) -> None:
+    clock = Clock()
+    radio = Radio([BLUE, RED], store.unit_of_work, FakeLibrary(), covers, clock)
+
+    async with radio.listen() as (_, subscription):
+        await radio.report(report())
+        playing = await subscription.get()
+        clock.now += SILENCE_SECONDS - 1
+        await radio.announce_silence()
+        clock.now += 1
+        await radio.announce_silence()
+        await radio.announce_silence()
+        silent = await subscription.get()
+        assert [state.current for state in await radio.states()] == [None, None]
+
+        await radio.report(report())
+        back = await subscription.get()
+        radio.close()
+
+        assert await subscription.get() is None
+
+    assert playing is not None
+    assert playing.current is not None
+    assert silent is not None
+    assert silent.current is None
+    assert silent.plays == playing.plays
+    assert back == playing
+    assert len(store.plays) == 1
+
+
+async def test_a_repeat_keeps_the_channel_on_air(store: FakeStore, covers: FakeCovers) -> None:
+    clock = Clock()
+    radio = Radio([BLUE], store.unit_of_work, FakeLibrary(), covers, clock)
+
+    for _ in range(10):
+        await radio.report(report())
+        clock.now += 30
+
+    assert (await radio.states())[0].current is not None
+
+
+async def test_a_stored_play_stays_for_a_while_after_a_start(store: FakeStore) -> None:
+    clock = Clock()
+    await Radio([BLUE], store.unit_of_work, FakeLibrary(), FakeCovers(), clock).report(report())
+    clock.now += 10 * SILENCE_SECONDS
+
+    restarted = Radio([BLUE], store.unit_of_work, FakeLibrary(), FakeCovers(), clock)
+
+    async with restarted.listen() as (states, subscription):
+        assert states[0].current is not None
+        clock.now += SILENCE_SECONDS
+        await restarted.announce_silence()
+        change = await subscription.get()
+
+    assert change is not None
+    assert change.current is None
+
+
+async def test_silence_is_watched(store: FakeStore, covers: FakeCovers) -> None:
+    clock = Clock()
+    radio = Radio([BLUE], store.unit_of_work, FakeLibrary(), covers, clock)
+
+    async def sleep(seconds: float) -> None:
+        clock.now += seconds
+        await asyncio.sleep(0)
+
+    await radio.report(report())
+    async with radio.listen() as (_, subscription):
+        watching = asyncio.create_task(radio.watch(sleep))
+        change = await asyncio.wait_for(subscription.get(), 5)
+        watching.cancel()
+
+    assert change is not None
+    assert change.current is None
+    assert clock.now <= 1000 + SILENCE_SECONDS + SILENCE_CHECK_SECONDS
 
 
 async def test_text_is_cleaned(radio: Radio, store: FakeStore) -> None:

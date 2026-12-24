@@ -38,6 +38,7 @@ export function createMockBackend({ signedIn = false, onSignedIn }: MockBackendO
     [1, 0],
     [2, 0],
   ]);
+  const silent = new Set<number>();
   const listeners = new Set<(channel: ChannelOut) => void>();
   const tracks: SavedTrackOut[] = [];
   let bio = 'digging in the crates';
@@ -51,7 +52,7 @@ export function createMockBackend({ signedIn = false, onSignedIn }: MockBackendO
       color,
       tags,
       stream_url: `/stream/${slug}`,
-      current: play(id, number),
+      current: silent.has(id) ? null : play(id, number),
       covers: [number, number - 1, number - 2]
         .filter((n) => n >= 0)
         .map((n) => `/api/v1/public/covers/${digest(id, n)}.webp`),
@@ -61,6 +62,15 @@ export function createMockBackend({ signedIn = false, onSignedIn }: MockBackendO
     channel(1, 'traumprinz', 'blue', ['traumprinz', 'lost house', 'planet uterus', 'dj healer']),
     channel(2, 'yurets', 'red', ['yurets collection', 'random selection', 'best of']),
   ];
+
+  const announce = (id: number): void => {
+    const changed = channels().find((candidate) => candidate.id === id);
+    if (changed) {
+      for (const listener of listeners) {
+        listener(changed);
+      }
+    }
+  };
 
   return {
     channels,
@@ -86,12 +96,16 @@ export function createMockBackend({ signedIn = false, onSignedIn }: MockBackendO
     /** Puts the next track on air and tells the listeners. */
     nextTrack(id: number) {
       plays.set(id, (plays.get(id) ?? 0) + 1);
-      const changed = channels().find((candidate) => candidate.id === id);
-      if (changed) {
-        for (const listener of listeners) {
-          listener(changed);
-        }
+      announce(id);
+    },
+    /** Takes the track off air, as when the reports stop, or brings it back. */
+    silence(id: number, value: boolean) {
+      if (value) {
+        silent.add(id);
+      } else {
+        silent.delete(id);
       }
+      announce(id);
     },
     profile(username: string): ProfileOut | null {
       const own = username.toLowerCase() === MOCK_USERNAME;

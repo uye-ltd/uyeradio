@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import AsyncIterator, Callable, Sequence
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -14,6 +15,10 @@ from app.services.unit_of_work import UnitOfWork
 
 # The current track and the two before it.
 RECENT_PLAYS: Final[int] = 3
+
+# Liquidsoap repeats a report every 30 seconds; three missed ones mean that no music plays.
+SILENCE_SECONDS: Final[float] = 90.0
+SILENCE_CHECK_SECONDS: Final[float] = 5.0
 
 MAX_TEXT_LENGTH: Final[int] = 500
 
@@ -61,6 +66,14 @@ class ChannelState:
 
     channel: Channel
     plays: Sequence[Play]
+
+    # Whether the newest play is on air; False once the reports have stopped.
+    on_air: bool
+
+    @property
+    def current(self) -> Play | None:
+        """The play on air."""
+        return self.plays[0] if self.on_air and self.plays else None
 
 
 class PlayRepository(Protocol):
@@ -164,12 +177,17 @@ class Radio:
         unit_of_work: Callable[[], RadioUnitOfWork],
         library: MusicLibrary,
         covers: CoverStore,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._channels = {channel.slug: channel for channel in channels}
         self._unit_of_work = unit_of_work
         self._library = library
         self._covers = covers
+        self._clock = clock
         self._events: Broadcaster[ChannelState] = Broadcaster()
+
+        # When each channel reported last; after a start the stored plays get the same time.
+        self._heard = dict.fromkeys(self._channels, clock())
 
         # Held while a state is read and published, so listeners never go back in time.
         self._publishing = asyncio.Lock()
@@ -200,6 +218,7 @@ class Radio:
             known = await uow.plays.exists(channel.id, report.started_at, report.path)
         if not known:
             await self._store(channel, report, file)
+        self._heard[channel.slug] = self._clock()
 
         # A repeat makes up for an announcement that failed after the play was stored.
         await self._announce(channel)
@@ -224,6 +243,19 @@ class Radio:
         finally:
             if subscription is not None:
                 self._events.unsubscribe(subscription)
+
+    async def announce_silence(self) -> None:
+        """Tell the listeners which channels stopped reporting."""
+        async with self._publishing:
+            for slug, state in self._announced.items():
+                if state.current is not None and not self._on_air(slug):
+                    self._publish(replace(state, on_air=False))
+
+    async def watch(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
+        """Announce silent channels until cancelled."""
+        while True:
+            await sleep(SILENCE_CHECK_SECONDS)
+            await self.announce_silence()
 
     def close(self) -> None:
         """End the event streams."""
@@ -256,10 +288,16 @@ class Radio:
         async with self._publishing:
             state = await self._state(channel)
             if state != self._announced.get(channel.slug):
-                self._events.publish(state)
-                self._announced[channel.slug] = state
+                self._publish(state)
+
+    def _publish(self, state: ChannelState) -> None:
+        self._events.publish(state)
+        self._announced[state.channel.slug] = state
+
+    def _on_air(self, slug: str) -> bool:
+        return self._clock() - self._heard[slug] < SILENCE_SECONDS
 
     async def _state(self, channel: Channel) -> ChannelState:
         async with self._unit_of_work() as uow:
             plays = await uow.plays.recent(channel.id, RECENT_PLAYS)
-        return ChannelState(channel, tuple(plays))
+        return ChannelState(channel, tuple(plays), self._on_air(channel.slug))

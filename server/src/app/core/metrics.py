@@ -50,7 +50,7 @@ CHANNEL_LISTENERS: Final[Gauge] = Gauge(
 )
 CHANNEL_TRACK_AGE: Final[Gauge] = Gauge(
     "app_channel_track_age_seconds",
-    "Seconds since the current track of the channel started",
+    "Seconds since the latest track of the channel started",
     ["channel"],
 )
 PLAYLIST_BUILT: Final[Gauge] = Gauge(

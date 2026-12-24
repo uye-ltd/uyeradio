@@ -42,22 +42,24 @@ class ChannelOut(BaseModel):
     color: Literal["blue", "red"]
     tags: list[str]
     stream_url: str
+
+    # None while the channel reports nothing.
     current: CurrentTrack | None
 
-    # Up to three cover URLs, the current track first.
+    # Up to three cover URLs, the latest track first.
     covers: list[str] = Field(max_length=3)
 
     @classmethod
     def of(cls, state: ChannelState) -> Self:
         """Describe a channel state."""
-        channel = state.channel
+        channel, current = state.channel, state.current
         return cls(
             id=channel.id,
             slug=channel.slug,
             color=channel.color,
             tags=list(channel.tags),
             stream_url=f"/stream/{channel.slug}",
-            current=CurrentTrack.of(state.plays[0]) if state.plays else None,
+            current=None if current is None else CurrentTrack.of(current),
             covers=[f"/api/v1/public/covers/{play.cover}.webp" for play in state.plays],
         )
 

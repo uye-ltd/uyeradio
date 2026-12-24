@@ -114,6 +114,31 @@ describe('listener', () => {
     });
   });
 
+  it('goes on playing a channel that falls silent, with nothing to save', async () => {
+    const { audio, backend } = renderApp('/channel/1', { signedIn: true });
+    await screen.findByText(/Great Escape/);
+    await click('button', 'play');
+
+    act(() => {
+      backend.silence(1, true);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Great Escape/)).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'save' })).toHaveAttribute('data-disabled');
+    expect(screen.getByRole('img', { name: 'Cover of the track on air' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'stop' })).toBeVisible();
+    expect(audio.played).toEqual(['/stream/traumprinz']);
+
+    act(() => {
+      backend.silence(1, false);
+    });
+    expect(await screen.findByText(/Great Escape/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'save' })).not.toHaveAttribute('data-disabled');
+    expect(audio.played).toEqual(['/stream/traumprinz']);
+  });
+
   it.each([
     [404, 'This track can no longer be saved.'],
     [500, 'Request failed with status 500'],

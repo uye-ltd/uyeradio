@@ -66,6 +66,17 @@ def test_a_report_becomes_now_playing(api: TestClient, tmp_path: Path) -> None:
     assert cover.headers["cache-control"] == "public, max-age=31536000, immutable"
 
 
+def test_a_silent_channel_keeps_its_covers(
+    api: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report(api, tmp_path)
+    playing = channels(api)[0]
+
+    monkeypatch.setattr("app.services.radio.SILENCE_SECONDS", 0)
+
+    assert channels(api)[0] == {**playing, "current": None}
+
+
 def test_now_playing_survives_a_restart(config: Settings, tmp_path: Path) -> None:
     with run(config) as client:
         report(client, tmp_path)

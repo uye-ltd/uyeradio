@@ -70,7 +70,7 @@ task = asyncio.create_task(worker(), context=contextvars.Context())
 
 ## Background work
 
-`open_container()` starts the daily scheduler (`app/infra/scheduler.py`) and, on `SIGINT` or `SIGTERM`, ends the event streams before the server waits for open requests (`app/infra/signals.py`). The tools in `app/tools/` run the same adapters from the command line.
+`open_container()` starts the daily scheduler (`app/infra/scheduler.py`) and the watch for silent channels (`Radio.watch()`) and, on `SIGINT` or `SIGTERM`, ends the event streams before the server waits for open requests (`app/infra/signals.py`). The tools in `app/tools/` run the same adapters from the command line.
 
 ## Resource and transaction ownership
 

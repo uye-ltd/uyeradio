@@ -75,13 +75,13 @@ No login. nginx sends these paths straight to `server`, bypassing uye-gate.
 }]}
 ```
 
-`current` is null until the first report. `covers` has up to three URLs, newest first: the current track, then the two before it. The file path is never sent to clients.
+`current` is null until the first report, and again once no report has come for 90 seconds (three missed repeats): the channel is silent. A silent channel keeps its covers, and the next repeat brings `current` back without a new play. After a restart the server shows the last stored track for the same 90 seconds. `covers` has up to three URLs, newest first: the latest track, then the two before it. The file path is never sent to clients.
 
-`GET /api/v1/public/events` is `text/event-stream`. On connect it sends one `channel` event per channel, then one on every track change. `data` is one channel object as above; `id` is not used, a reconnect gets the full state again. A comment line is sent every 15 seconds.
+`GET /api/v1/public/events` is `text/event-stream`. On connect it sends one `channel` event per channel, then one on every track change and when a channel falls silent (within 5 seconds) or comes back. `data` is one channel object as above; `id` is not used, a reconnect gets the full state again. A comment line is sent every 15 seconds.
 
 `GET /api/v1/public/covers/{hash}.webp`: `Cache-Control: public, max-age=31536000, immutable`.
 
-The client watches the events with `EventSource`, replaces a permanently closed one with backoff, and connects to `stream_url` only while playing.
+The client watches the events with `EventSource`, replaces a permanently closed one with backoff, and connects to `stream_url` only while playing. While `current` is null it shows no track text and disables saving; playback goes on.
 
 ## Private API
 

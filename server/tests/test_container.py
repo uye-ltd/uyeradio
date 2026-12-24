@@ -62,7 +62,8 @@ async def test_the_scheduler_runs_with_the_application(settings: Settings, tmp_p
 
         assert container.radio.channels
 
-    assert "scheduler" in names
+    assert {"scheduler", "silence"} <= set(names)
+    assert "silence" not in [task.get_name() for task in asyncio.all_tasks()]
 
 
 async def test_production_needs_the_channel_list(settings: Settings, tmp_path: Path) -> None:

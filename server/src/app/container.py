@@ -1,4 +1,5 @@
 import asyncio
+import contextvars
 from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
@@ -97,6 +98,12 @@ def jobs(settings: Settings, radio: Radio) -> list[Job]:
     return scheduled
 
 
+async def cancel(task: asyncio.Task[None]) -> None:
+    """Stop a background task and wait for it."""
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+
+
 @asynccontextmanager
 async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
     """Open the application's resources; close them in reverse order."""
@@ -128,6 +135,10 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
             scheduler = Scheduler(jobs(settings, radio), daily_at=settings.schedule.daily_at)
             stack.push_async_callback(scheduler.aclose)
             scheduler.start()
+
+        # A fresh context, as for the scheduler.
+        watching = asyncio.create_task(radio.watch(), name="silence", context=contextvars.Context())
+        stack.push_async_callback(cancel, watching)
 
         with on_shutdown_signal(radio.close):
             try:

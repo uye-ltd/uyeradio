@@ -15,7 +15,7 @@ Each HTTP request receives a UUID `X-Request-ID`. A valid incoming UUID is prese
 | `app_icecast_up` | Latest Icecast status request: 1 answered, 0 failed; needs `UYERADIO_ICECAST_STATUS_URL` |
 | `app_channel_up` | 1 when the channel's mount is live, by `channel` |
 | `app_channel_listeners` | Listeners of the mount, by `channel` |
-| `app_channel_track_age_seconds` | Age of the current track, by `channel` |
+| `app_channel_track_age_seconds` | Age of the latest track, by `channel`; it keeps growing while the channel is silent |
 | `app_channel_playlist_built` | 1 when the server's latest build of the channel's playlist succeeded, 0 when it failed or the rules file is unreadable, by `channel` |
 | `app_sse_connections` | Open event streams |
 
