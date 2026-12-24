@@ -5,7 +5,9 @@ LABEL org.opencontainers.image.description="Liquidsoap for uyeradio" \
       org.opencontainers.image.licenses="MIT"
 USER root
 # The same uid as in the server image, which writes the playlists.
-RUN useradd --system --uid 10001 --no-create-home radio
+# /playlists gives a new volume to that uid, whichever container mounts it first.
+RUN useradd --system --uid 10001 --no-create-home radio \
+    && install --directory --owner=radio /playlists
 COPY *.liq /app/
 USER 10001
 ENV LIQ_CACHE_USER_DIR=/tmp/liquidsoap-cache

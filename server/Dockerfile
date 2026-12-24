@@ -10,6 +10,20 @@ RUN uv sync --locked --no-dev --no-install-project --no-editable
 COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
+# Hot reload for compose.dev.yaml, which mounts src read-only; an editable install reads it.
+FROM build AS development
+RUN uv sync --locked --no-dev \
+    && useradd --system --uid 10001 --user-group --no-create-home uyeradio \
+    && install --directory --owner=uyeradio --group=uyeradio /data /playlists
+ENV PATH=/app/.venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UYERADIO_CHANNELS_FILE=/etc/uyeradio/channels.json \
+    UYERADIO_DATA_DIR=/data
+USER uyeradio
+EXPOSE 8020
+CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8020", "--reload", "--reload-dir", "/app/src", "--no-access-log"]
+
 FROM python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
 # Apply Debian security fixes that the pinned base image does not include yet.
 # pip is unused at runtime; its bundled SBOM lists vendored libraries that scanners flag.
@@ -18,7 +32,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip uninstall --yes --root-user-action=ignore pip \
     && useradd --system --uid 10001 --user-group --no-create-home uyeradio \
-    && install --directory --owner=uyeradio --group=uyeradio /data
+    && install --directory --owner=uyeradio --group=uyeradio /data /playlists
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
