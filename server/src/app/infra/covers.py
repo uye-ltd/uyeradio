@@ -16,9 +16,8 @@ from mutagen.apev2 import APEv2
 from mutagen.flac import FLAC, Picture
 from mutagen.id3 import ID3
 from mutagen.mp4 import MP4Tags
-from PIL import ImageOps
 
-from app.infra.images import IMAGE_ERRORS, SIDE, decode, encode_webp, write_atomically
+from app.infra.images import UnusablePictureError, thumbnail, write_atomically
 
 COVER_FORMATS: Final[tuple[str, ...]] = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")
 DEFAULT_COVERS: Final[int] = 5
@@ -113,9 +112,9 @@ def to_cover(data: bytes) -> bytes | None:
     if len(data) > MAX_EMBEDDED_BYTES:
         return None
     try:
-        return encode_webp(ImageOps.contain(decode(data, COVER_FORMATS), (SIDE, SIDE)))
-    except IMAGE_ERRORS:
-        logger.warning("cover_unusable", exc_info=True)
+        return thumbnail(data, COVER_FORMATS, square=False)
+    except UnusablePictureError as exc:
+        logger.warning("cover_unusable", reason=str(exc))
         return None
 
 

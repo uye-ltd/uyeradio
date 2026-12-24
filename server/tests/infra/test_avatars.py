@@ -4,6 +4,7 @@ import pytest
 from PIL import Image
 
 from app.infra.avatars import AvatarLibrary
+from app.infra.images import MAX_PIXELS
 from app.services.accounts import InvalidImageError
 from tests.media import open_picture, picture
 
@@ -50,3 +51,7 @@ async def test_the_library_holds_numbered_pictures(library: AvatarLibrary) -> No
 
 async def test_the_placeholder_is_a_square(library: AvatarLibrary) -> None:
     assert open_picture(await library.placeholder()).size == (600, 600)
+
+
+def test_the_refusal_names_the_limit() -> None:
+    assert f"up to {MAX_PIXELS // 10**6} megapixels" in str(InvalidImageError())

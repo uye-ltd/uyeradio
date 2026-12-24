@@ -8,7 +8,7 @@ import structlog
 from app.config import load_settings
 from app.core.logging import configure_logging
 from app.infra.avatars import AvatarLibrary
-from app.infra.images import IMAGE_ERRORS
+from app.infra.images import UnusablePictureError
 
 EXTENSIONS: Final[frozenset[str]] = frozenset({".jpg", ".jpeg", ".png"})
 
@@ -31,8 +31,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             continue
         try:
             added = library.add(int(name), file.read_bytes())
-        except IMAGE_ERRORS as exc:
-            logger.warning("avatar_not_imported", file=file.name, reason=type(exc).__name__)
+        except (OSError, UnusablePictureError) as exc:
+            logger.warning("avatar_not_imported", file=file.name, reason=str(exc))
             failed += 1
             continue
         imported += added

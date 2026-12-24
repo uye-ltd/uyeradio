@@ -19,8 +19,12 @@ def picture(
     kind: str = "PNG",
     **options: Any,  # noqa: ANN401 - passed through to Pillow
 ) -> bytes:
+    return encode(Image.new("RGB", size, color), kind, **options)
+
+
+def encode(image: Image.Image, kind: str, **options: Any) -> bytes:  # noqa: ANN401 - as above
     output = io.BytesIO()
-    Image.new("RGB", size, color).save(output, kind, **options)
+    image.save(output, kind, **options)
     return output.getvalue()
 
 

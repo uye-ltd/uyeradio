@@ -4,9 +4,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final, final
 
-from PIL import Image, ImageOps
+from PIL import Image
 
-from app.infra.images import IMAGE_ERRORS, SIDE, decode, encode_webp, write_atomically
+from app.infra.images import (
+    SIDE,
+    UnusablePictureError,
+    encode_webp,
+    thumbnail,
+    write_atomically,
+)
 from app.services.accounts import InvalidImageError
 
 UPLOAD_FORMATS: Final[tuple[str, ...]] = ("JPEG", "PNG")
@@ -15,7 +21,7 @@ PLACEHOLDER_COLOR: Final[tuple[int, int, int]] = (128, 128, 128)
 
 def square_avatar(data: bytes) -> bytes:
     """Crop the centre square of a JPEG or PNG and scale it to the avatar size."""
-    return encode_webp(ImageOps.fit(decode(data, UPLOAD_FORMATS), (SIDE, SIDE)))
+    return thumbnail(data, UPLOAD_FORMATS, square=True)
 
 
 @final
@@ -29,7 +35,7 @@ class AvatarLibrary:
         """Turn an uploaded JPEG or PNG into an avatar."""
         try:
             return await asyncio.to_thread(square_avatar, data)
-        except IMAGE_ERRORS as exc:
+        except UnusablePictureError as exc:
             raise InvalidImageError from exc
 
     async def from_library(self, number: int) -> bytes | None:

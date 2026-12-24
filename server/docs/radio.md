@@ -40,6 +40,10 @@ python -m app.tools.import_avatars <directory>
 
 Takes files named `<number>.jpg`, `.jpeg` or `.png`, crops them to 600x600 WebP and stores them under `<data dir>/avatars/library/`. Running it again changes nothing. New accounts get three random library avatars; with an empty library they show a grey square.
 
+## Pictures
+
+Uploaded avatars, imported avatars and the covers in music files go through `app/infra/images.py`. It decodes one picture at a time in the whole process and takes up to 25 megapixels as JPEG or PNG and 10 as WebP, GIF, BMP or TIFF, at most 20,000 pixels on a side. The largest allowed picture raises the memory of the server by about 200 MiB. A track whose cover is refused gets a standard cover.
+
 ## Cleanup
 
 The daily run deletes plays older than `UYERADIO_PLAY_RETENTION_DAYS` and covers that no play uses. Saved tracks keep their own copy of the metadata.

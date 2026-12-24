@@ -2,6 +2,7 @@ import base64
 import hashlib
 import os
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -22,6 +23,10 @@ from app.infra.covers import (
     tag_pictures,
     to_cover,
 )
+from app.infra.images import MAX_SIDE
+from app.services.channels import Channel
+from app.services.radio import Radio, TrackReport, TrackTags
+from tests.fakes import FakeStore
 from tests.media import open_picture, picture, write_flac, write_mp3
 
 VORBIS: Final[str] = "metadata_block_picture"
@@ -86,6 +91,30 @@ async def test_a_broken_picture_gets_a_default(store: FileCoverStore, tmp_path: 
     assert store.path(digest).read_bytes() == default_cover("key")
 
 
+async def test_a_refused_cover_is_decoded_once(
+    store: FileCoverStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    decoded: list[Path] = []
+
+    def spy(file: Path) -> bytes | None:
+        decoded.append(file)
+        return read_picture(file)
+
+    monkeypatch.setattr(covers, "read_picture", spy)
+    track = write_mp3(tmp_path / "a.mp3", (3, picture((MAX_SIDE + 1, 1))))
+    plays = FakeStore()
+    channel = Channel(1, "one", "red", ())
+    radio = Radio([channel], plays.unit_of_work, MusicDirectory(tmp_path), store)
+    report = TrackReport("one", str(track), datetime.now(UTC), TrackTags(title="kept"))
+
+    await radio.report(report)
+    await radio.report(report)
+
+    assert len(decoded) == 1
+    assert [play.tags.title for play in plays.plays] == ["kept"]
+    assert store.path(plays.plays[0].cover).is_file()
+
+
 def test_unreadable_tags_are_no_picture(tmp_path: Path) -> None:
     track = tmp_path / "a.flac"
     track.write_bytes(b"fLaC\x00\x00")
@@ -108,6 +137,15 @@ def test_oversized_pictures_are_refused(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(covers, "MAX_EMBEDDED_BYTES", 4)
     assert to_cover(picture((2, 2))) is None
+
+
+def test_a_picture_that_exhausts_memory_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def exhausted(*_: object, **__: object) -> None:
+        raise MemoryError
+
+    monkeypatch.setattr("app.infra.images.shrink", exhausted)
+
+    assert to_cover(picture()) is None
 
 
 def test_a_bomb_header_is_not_decoded(monkeypatch: pytest.MonkeyPatch) -> None:

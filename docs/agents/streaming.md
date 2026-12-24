@@ -97,6 +97,6 @@ Access token from uye-gate: audience `uyeradio-api`, identity `sub`, name in the
 
 Profile: `{"username", "bio", "avatars": ["url", "url", "url"], "tracks": [{"id", "title", "artist", "album", "year", "label", "channel_id", "saved_at"}]}`, tracks newest first. Avatar URLs carry a version parameter, so a change is visible at once.
 
-`PATCH` answers `422` for a long bio or an unknown library number (`invalid_field`) and an unreadable file (`invalid_image`), and `413` for a file over 4 MiB (`image_too_large`); nothing changes then. An empty `bio` clears it; omit `avatar_number` to keep the picture.
+`PATCH` answers `422` for a long bio or an unknown library number (`invalid_field`) and a file that is unreadable or over 25 megapixels (`invalid_image`), and `413` for a file over 4 MiB (`image_too_large`); nothing changes then. An empty `bio` clears it; omit `avatar_number` to keep the picture.
 
 If both `avatar_number` and `avatar_file` are sent, the file wins; an avatar change shifts 1 to 2 and 2 to 3 once.

@@ -208,7 +208,7 @@ class InvalidImageError(InvalidInputError):
     code: ClassVar[str | None] = "invalid_image"
 
     def __init__(self) -> None:
-        super().__init__("Upload a JPEG or PNG picture")
+        super().__init__("Upload a JPEG or PNG picture of up to 25 megapixels")
 
 
 @final
