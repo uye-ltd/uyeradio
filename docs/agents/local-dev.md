@@ -10,7 +10,7 @@
 | Client image | 127.0.0.1:8022 | `docker run -p 127.0.0.1:8022:80 <image>` |
 
 - `compose.yaml` holds only Postgres. `scripts/postgres/init-tenant.sh` creates the database and roles when the volume is empty.
-- Vite proxies `/api` to FastAPI. The client image proxies `/api`, `/live`, and `/ready` to `API_UPSTREAM` (default `http://server:8020`).
+- Vite proxies `/api` and `/auth` to FastAPI and `/stream` to Icecast on 127.0.0.1:8023, removing the prefix. The client image proxies `/api`, `/live`, and `/ready` to `API_UPSTREAM` (default `http://server:8020`).
 - `scripts/demo-music.sh` generates music for the streaming images.
 
 ## Hooks and CI

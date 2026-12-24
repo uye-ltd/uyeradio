@@ -81,6 +81,8 @@ No login. nginx sends these paths straight to `server`, bypassing uye-gate.
 
 `GET /api/v1/public/covers/{hash}.webp`: `Cache-Control: public, max-age=31536000, immutable`.
 
+The client watches the events with `EventSource`, replaces a permanently closed one with backoff, and connects to `stream_url` only while playing.
+
 ## Private API
 
 Access token from uye-gate: audience `uyeradio-api`, identity `sub`, name in the claim `uyeradio_username` (2-32 characters, `^[A-Za-z0-9][A-Za-z0-9_-]*$`, unique ignoring case). Errors are problem+json, as in the rest of the server, with a `code` member where one is named below. Every `me` request can answer `403 username_required` and `409 username_taken`.

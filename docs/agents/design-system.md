@@ -65,6 +65,7 @@ Keyboard focus draws `--outline-focus`.
 | `CenteredScreen`               | Title and not-found screens                                           |
 | `TrackPanel`                   | The square scrolling list at the right edge                           |
 | `ErrorState`, `Spinner`        | Failure and loading                                                   |
+| `Notice`, `NoticeArea`         | A message over the page, with keys that act on it                     |
 | `AppLink` (`shared/lib/link`)  | A link between pages that any layer may draw                          |
 
 `SessionLinks` (`entities/user`) draws the account keys, `TagLine` (`entities/channel`) a random selection of tags, `Sidebar` and `Footer` (`widgets`) the frame.
@@ -78,6 +79,11 @@ Pictures: `red_mask.jpg`, `blue_mask.jpg` (the red one with red and blue swapped
 - The menu lists the channels of the server (two), not nine fixed links; `/` is correspondingly shorter.
 - A listener's page that is not one's own offers `profile` instead of `__edit`.
 - The avatar file accepts JPEG and PNG only.
+- The stream connects on `play`; the original played muted from the page load.
+- `save` is disabled without a track on air, and stays so for a saved track until the next one.
+- `log_out` is a key that sends a request, not a link.
+- Failures, a failed login, and a refused name appear as notices at the top (`Notice`), over the layout.
+- A visitor on a listener's page sees `Listeners only` with `sign_up` and `sign_in`.
 
 ## Comparison with the original
 
