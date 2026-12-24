@@ -5,8 +5,12 @@ LABEL org.opencontainers.image.description="Liquidsoap for uyeradio" \
       org.opencontainers.image.licenses="MIT"
 USER root
 # The same uid as in the server image, which writes the playlists.
+# Debian security fixes that the pinned base image does not include yet.
 # /playlists gives a new volume to that uid, whichever container mounts it first.
-RUN useradd --system --uid 10001 --no-create-home radio \
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home radio \
     && install --directory --owner=radio /playlists
 COPY *.liq /app/
 USER 10001
