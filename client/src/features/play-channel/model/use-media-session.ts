@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
 
 import type { Channel } from '@/entities/channel';
+import { APP_NAME } from '@/shared/config';
 
 import { usePlayer } from './player-context';
 
-/** Shows the track on air in the system's media controls and obeys their keys. */
+/** Shows the track on air, or else the channel, in the system's media controls and obeys their keys. */
 export function useMediaSession(channels: readonly Channel[] | undefined): void {
   const { player, state } = usePlayer();
   const current = channels?.find((channel) => channel.id === state.channelId);
+  const id = current?.id;
   const track = current?.current;
   const cover = current?.covers[0];
   const chosen = state.channelId !== null;
@@ -26,13 +28,13 @@ export function useMediaSession(channels: readonly Channel[] | undefined): void 
   }, [player, chosen, playing]);
 
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !track) {
+    if (!('mediaSession' in navigator) || id === undefined) {
       return;
     }
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artist,
-      album: track.album,
+      title: track ? track.title : `CHANNEL ${String(id)}`,
+      artist: track ? track.artist : APP_NAME,
+      album: track ? track.album : '',
       artwork:
         cover === undefined
           ? []
@@ -44,5 +46,5 @@ export function useMediaSession(channels: readonly Channel[] | undefined): void 
               },
             ],
     });
-  }, [track, cover]);
+  }, [id, track, cover]);
 }
