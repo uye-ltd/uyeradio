@@ -2,7 +2,15 @@
 
 import * as z from 'zod';
 
-import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
+import {
+  type Client,
+  type ClientMeta,
+  formDataBodySerializer,
+  type Options as Options2,
+  type RequestResult,
+  type ServerSentEventsResult,
+  type TDataShape,
+} from './client';
 import { client } from './client.gen';
 import type {
   HealthLiveData,
@@ -11,8 +19,50 @@ import type {
   HealthReadyData,
   HealthReadyErrors,
   HealthReadyResponses,
+  MeChangeProfileData,
+  MeChangeProfileErrors,
+  MeChangeProfileResponses,
+  MeProfileData,
+  MeProfileErrors,
+  MeProfileResponses,
+  MeSaveTrackData,
+  MeSaveTrackErrors,
+  MeSaveTrackResponses,
+  PublicChannelsData,
+  PublicChannelsErrors,
+  PublicChannelsResponses,
+  PublicCoverData,
+  PublicCoverErrors,
+  PublicCoverResponses,
+  PublicEventsData,
+  PublicEventsErrors,
+  PublicEventsResponse,
+  PublicEventsResponses,
+  UsersAvatarData,
+  UsersAvatarErrors,
+  UsersAvatarResponses,
+  UsersUserData,
+  UsersUserErrors,
+  UsersUserResponses,
 } from './types.gen';
-import { zHealthLiveResponse, zHealthReadyResponse } from './zod.gen';
+import {
+  zHealthLiveResponse,
+  zHealthReadyResponse,
+  zMeChangeProfileBody,
+  zMeChangeProfileResponse,
+  zMeProfileResponse,
+  zMeSaveTrackBody,
+  zMeSaveTrackResponse,
+  zPublicChannelsResponse,
+  zPublicCoverPath,
+  zPublicCoverResponse,
+  zPublicEventsResponse,
+  zUsersAvatarPath,
+  zUsersAvatarQuery,
+  zUsersAvatarResponse,
+  zUsersUserPath,
+  zUsersUserResponse,
+} from './zod.gen';
 
 export type Options<
   TData extends TDataShape = TDataShape,
@@ -31,6 +81,191 @@ export type Options<
    */
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * Profile
+ *
+ * Show your profile; the account is created on first use.
+ */
+export const meProfile = <ThrowOnError extends boolean = false>(
+  options?: Options<MeProfileData, ThrowOnError>,
+): RequestResult<MeProfileResponses, MeProfileErrors, ThrowOnError> =>
+  (options?.client ?? client).get<MeProfileResponses, MeProfileErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zMeProfileResponse.parseAsync(data),
+    url: '/api/v1/me',
+    ...options,
+  });
+
+/**
+ * Change Profile
+ *
+ * Apply the profile form: bio, a new avatar and tracks to delete, all or nothing.
+ */
+export const meChangeProfile = <ThrowOnError extends boolean = false>(
+  options?: Options<MeChangeProfileData, ThrowOnError>,
+): RequestResult<MeChangeProfileResponses, MeChangeProfileErrors, ThrowOnError> =>
+  (options?.client ?? client).patch<MeChangeProfileResponses, MeChangeProfileErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zMeChangeProfileBody.optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zMeChangeProfileResponse.parseAsync(data),
+    url: '/api/v1/me',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options?.headers,
+    },
+  });
+
+/**
+ * Save Track
+ *
+ * Save the track of a play into your library.
+ */
+export const meSaveTrack = <ThrowOnError extends boolean = false>(
+  options: Options<MeSaveTrackData, ThrowOnError>,
+): RequestResult<MeSaveTrackResponses, MeSaveTrackErrors, ThrowOnError> =>
+  (options.client ?? client).post<MeSaveTrackResponses, MeSaveTrackErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: zMeSaveTrackBody,
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zMeSaveTrackResponse.parseAsync(data),
+    url: '/api/v1/me/tracks',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Channels
+ *
+ * List the channels with what they play.
+ */
+export const publicChannels = <ThrowOnError extends boolean = false>(
+  options?: Options<PublicChannelsData, ThrowOnError>,
+): RequestResult<PublicChannelsResponses, PublicChannelsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<PublicChannelsResponses, PublicChannelsErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicChannelsResponse.parseAsync(data),
+    url: '/api/v1/public/channels',
+    ...options,
+  });
+
+/**
+ * Cover
+ *
+ * Serve a cover; its name is the hash of its content, so it never changes.
+ */
+export const publicCover = <ThrowOnError extends boolean = false>(
+  options: Options<PublicCoverData, ThrowOnError>,
+): RequestResult<PublicCoverResponses, PublicCoverErrors, ThrowOnError> =>
+  (options.client ?? client).get<PublicCoverResponses, PublicCoverErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zPublicCoverPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicCoverResponse.parseAsync(data),
+    url: '/api/v1/public/covers/{digest}.webp',
+    ...options,
+  });
+
+/**
+ * Events
+ *
+ * Stream the state of every channel and then its changes.
+ */
+export const publicEvents = <ThrowOnError extends boolean = false>(
+  options?: Options<PublicEventsData, ThrowOnError, PublicEventsResponse>,
+): Promise<ServerSentEventsResult<PublicEventsResponses>> =>
+  (options?.client ?? client).sse.get<PublicEventsResponses, PublicEventsErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: z.never().optional(),
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zPublicEventsResponse.parseAsync(data),
+    url: '/api/v1/public/events',
+    ...options,
+  });
+
+/**
+ * User
+ *
+ * Show somebody's profile.
+ */
+export const usersUser = <ThrowOnError extends boolean = false>(
+  options: Options<UsersUserData, ThrowOnError>,
+): RequestResult<UsersUserResponses, UsersUserErrors, ThrowOnError> =>
+  (options.client ?? client).get<UsersUserResponses, UsersUserErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zUsersUserPath,
+          query: z.never().optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zUsersUserResponse.parseAsync(data),
+    url: '/api/v1/users/{username}',
+    ...options,
+  });
+
+/**
+ * Avatar
+ *
+ * Serve one of somebody's avatars; 1 is the newest.
+ */
+export const usersAvatar = <ThrowOnError extends boolean = false>(
+  options: Options<UsersAvatarData, ThrowOnError>,
+): RequestResult<UsersAvatarResponses, UsersAvatarErrors, ThrowOnError> =>
+  (options.client ?? client).get<UsersAvatarResponses, UsersAvatarErrors, ThrowOnError>({
+    requestValidator: async (data) =>
+      await z
+        .object({
+          body: z.never().optional(),
+          path: zUsersAvatarPath,
+          query: zUsersAvatarQuery.optional(),
+        })
+        .parseAsync(data),
+    responseValidator: async (data) => await zUsersAvatarResponse.parseAsync(data),
+    url: '/api/v1/users/{username}/avatars/{position}',
+    ...options,
+  });
 
 /**
  * Live

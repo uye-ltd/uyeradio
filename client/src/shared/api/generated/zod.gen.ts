@@ -3,11 +3,61 @@
 import * as z from 'zod';
 
 /**
+ * Body_me-change_profile
+ */
+export const zBodyMeChangeProfile = z.object({
+  avatar_file: z.string().nullish(),
+  avatar_number: z.int().gte(1).nullish(),
+  bio: z.string().nullish(),
+  delete_track_ids: z.array(z.uuid()).nullish(),
+});
+
+/**
+ * CurrentTrack
+ *
+ * The track a channel plays now.
+ */
+export const zCurrentTrack = z.object({
+  album: z.string(),
+  artist: z.string(),
+  label: z.string(),
+  play_id: z.uuid(),
+  started_at: z.iso.datetime(),
+  title: z.string(),
+  year: z.string(),
+});
+
+/**
+ * ChannelOut
+ *
+ * A channel and what it plays.
+ */
+export const zChannelOut = z.object({
+  color: z.enum(['blue', 'red']),
+  covers: z.array(z.string()).max(3),
+  current: zCurrentTrack.nullable(),
+  id: z.int(),
+  slug: z.string(),
+  stream_url: z.string(),
+  tags: z.array(z.string()),
+});
+
+/**
+ * ChannelList
+ *
+ * Every channel.
+ */
+export const zChannelList = z.object({
+  channels: z.array(zChannelOut),
+});
+
+/**
  * Problem
  *
  * RFC 9457 problem details returned for every error response.
  */
 export const zProblem = z.object({
+  code: z.string().nullish(),
   detail: z.unknown().optional(),
   errors: z.array(z.record(z.string(), z.unknown())).nullish(),
   instance: z.string().nullish(),
@@ -16,6 +66,113 @@ export const zProblem = z.object({
   title: z.string(),
   type: z.string().optional().default('about:blank'),
 });
+
+/**
+ * SaveTrackIn
+ *
+ * The play whose track to save.
+ */
+export const zSaveTrackIn = z.object({
+  play_id: z.uuid(),
+});
+
+/**
+ * SaveTrackOut
+ *
+ * Whether the save added the track.
+ */
+export const zSaveTrackOut = z.object({
+  status: z.enum(['saved', 'already_saved']),
+});
+
+/**
+ * SavedTrackOut
+ *
+ * A track of a library.
+ */
+export const zSavedTrackOut = z.object({
+  album: z.string(),
+  artist: z.string(),
+  channel_id: z.int(),
+  id: z.uuid(),
+  label: z.string(),
+  saved_at: z.iso.datetime(),
+  title: z.string(),
+  year: z.string(),
+});
+
+/**
+ * ProfileOut
+ *
+ * A profile page.
+ */
+export const zProfileOut = z.object({
+  avatars: z.tuple([z.string(), z.string(), z.string()]),
+  bio: z.string(),
+  tracks: z.array(zSavedTrackOut),
+  username: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zMeProfileResponse = zProfileOut;
+
+export const zMeChangeProfileBody = zBodyMeChangeProfile;
+
+/**
+ * Successful Response
+ */
+export const zMeChangeProfileResponse = zProfileOut;
+
+export const zMeSaveTrackBody = zSaveTrackIn;
+
+/**
+ * Already saved
+ */
+export const zMeSaveTrackResponse = zSaveTrackOut;
+
+/**
+ * Successful Response
+ */
+export const zPublicChannelsResponse = zChannelList;
+
+export const zPublicCoverPath = z.object({
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+/**
+ * Successful Response
+ */
+export const zPublicCoverResponse = z.string();
+
+/**
+ * `channel` events whose data is a ChannelOut object
+ */
+export const zPublicEventsResponse = z.string();
+
+export const zUsersUserPath = z.object({
+  username: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zUsersUserResponse = zProfileOut;
+
+export const zUsersAvatarPath = z.object({
+  username: z.string(),
+  position: z.int().gte(1).lte(3),
+});
+
+export const zUsersAvatarQuery = z.object({
+  v: z.string().nullish(),
+});
+
+/**
+ * Successful Response
+ */
+export const zUsersAvatarResponse = z.string();
 
 /**
  * Response Health-Live

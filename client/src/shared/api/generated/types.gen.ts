@@ -5,11 +5,118 @@ export type ClientOptions = {
 };
 
 /**
+ * Body_me-change_profile
+ */
+export type BodyMeChangeProfile = {
+  /**
+   * Avatar File
+   */
+  avatar_file?: Blob | File | null;
+  /**
+   * Avatar Number
+   */
+  avatar_number?: number | null;
+  /**
+   * Bio
+   */
+  bio?: string | null;
+  /**
+   * Delete Track Ids
+   */
+  delete_track_ids?: Array<string> | null;
+};
+
+/**
+ * ChannelList
+ *
+ * Every channel.
+ */
+export type ChannelList = {
+  /**
+   * Channels
+   */
+  channels: Array<ChannelOut>;
+};
+
+/**
+ * ChannelOut
+ *
+ * A channel and what it plays.
+ */
+export type ChannelOut = {
+  /**
+   * Color
+   */
+  color: 'blue' | 'red';
+  /**
+   * Covers
+   */
+  covers: Array<string>;
+  current: CurrentTrack | null;
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Slug
+   */
+  slug: string;
+  /**
+   * Stream Url
+   */
+  stream_url: string;
+  /**
+   * Tags
+   */
+  tags: Array<string>;
+};
+
+/**
+ * CurrentTrack
+ *
+ * The track a channel plays now.
+ */
+export type CurrentTrack = {
+  /**
+   * Album
+   */
+  album: string;
+  /**
+   * Artist
+   */
+  artist: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Play Id
+   */
+  play_id: string;
+  /**
+   * Started At
+   */
+  started_at: string;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: string;
+};
+
+/**
  * Problem
  *
  * RFC 9457 problem details returned for every error response.
  */
 export type Problem = {
+  /**
+   * Code
+   */
+  code?: string | null;
   /**
    * Detail
    */
@@ -41,6 +148,450 @@ export type Problem = {
    */
   type?: string;
 };
+
+/**
+ * ProfileOut
+ *
+ * A profile page.
+ */
+export type ProfileOut = {
+  /**
+   * Avatars
+   */
+  avatars: [string, string, string];
+  /**
+   * Bio
+   */
+  bio: string;
+  /**
+   * Tracks
+   */
+  tracks: Array<SavedTrackOut>;
+  /**
+   * Username
+   */
+  username: string;
+};
+
+/**
+ * SaveTrackIn
+ *
+ * The play whose track to save.
+ */
+export type SaveTrackIn = {
+  /**
+   * Play Id
+   */
+  play_id: string;
+};
+
+/**
+ * SaveTrackOut
+ *
+ * Whether the save added the track.
+ */
+export type SaveTrackOut = {
+  /**
+   * Status
+   */
+  status: 'saved' | 'already_saved';
+};
+
+/**
+ * SavedTrackOut
+ *
+ * A track of a library.
+ */
+export type SavedTrackOut = {
+  /**
+   * Album
+   */
+  album: string;
+  /**
+   * Artist
+   */
+  artist: string;
+  /**
+   * Channel Id
+   */
+  channel_id: number;
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Saved At
+   */
+  saved_at: string;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Year
+   */
+  year: string;
+};
+
+export type MeProfileData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/me';
+};
+
+export type MeProfileErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type MeProfileError = MeProfileErrors[keyof MeProfileErrors];
+
+export type MeProfileResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProfileOut;
+};
+
+export type MeProfileResponse = MeProfileResponses[keyof MeProfileResponses];
+
+export type MeChangeProfileData = {
+  body?: BodyMeChangeProfile;
+  path?: never;
+  query?: never;
+  url: '/api/v1/me';
+};
+
+export type MeChangeProfileErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Content Too Large
+   */
+  413: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type MeChangeProfileError = MeChangeProfileErrors[keyof MeChangeProfileErrors];
+
+export type MeChangeProfileResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProfileOut;
+};
+
+export type MeChangeProfileResponse = MeChangeProfileResponses[keyof MeChangeProfileResponses];
+
+export type MeSaveTrackData = {
+  body: SaveTrackIn;
+  path?: never;
+  query?: never;
+  url: '/api/v1/me/tracks';
+};
+
+export type MeSaveTrackErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type MeSaveTrackError = MeSaveTrackErrors[keyof MeSaveTrackErrors];
+
+export type MeSaveTrackResponses = {
+  /**
+   * Already saved
+   */
+  200: SaveTrackOut;
+  /**
+   * Successful Response
+   */
+  201: SaveTrackOut;
+};
+
+export type MeSaveTrackResponse = MeSaveTrackResponses[keyof MeSaveTrackResponses];
+
+export type PublicChannelsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/public/channels';
+};
+
+export type PublicChannelsErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicChannelsError = PublicChannelsErrors[keyof PublicChannelsErrors];
+
+export type PublicChannelsResponses = {
+  /**
+   * Successful Response
+   */
+  200: ChannelList;
+};
+
+export type PublicChannelsResponse = PublicChannelsResponses[keyof PublicChannelsResponses];
+
+export type PublicCoverData = {
+  body?: never;
+  path: {
+    /**
+     * Digest
+     */
+    digest: string;
+  };
+  query?: never;
+  url: '/api/v1/public/covers/{digest}.webp';
+};
+
+export type PublicCoverErrors = {
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicCoverError = PublicCoverErrors[keyof PublicCoverErrors];
+
+export type PublicCoverResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+};
+
+export type PublicCoverResponse = PublicCoverResponses[keyof PublicCoverResponses];
+
+export type PublicEventsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/public/events';
+};
+
+export type PublicEventsErrors = {
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type PublicEventsError = PublicEventsErrors[keyof PublicEventsErrors];
+
+export type PublicEventsResponses = {
+  /**
+   * `channel` events whose data is a ChannelOut object
+   */
+  200: string;
+};
+
+export type PublicEventsResponse = PublicEventsResponses[keyof PublicEventsResponses];
+
+export type UsersUserData = {
+  body?: never;
+  path: {
+    /**
+     * Username
+     */
+    username: string;
+  };
+  query?: never;
+  url: '/api/v1/users/{username}';
+};
+
+export type UsersUserErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type UsersUserError = UsersUserErrors[keyof UsersUserErrors];
+
+export type UsersUserResponses = {
+  /**
+   * Successful Response
+   */
+  200: ProfileOut;
+};
+
+export type UsersUserResponse = UsersUserResponses[keyof UsersUserResponses];
+
+export type UsersAvatarData = {
+  body?: never;
+  path: {
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Position
+     */
+    position: number;
+  };
+  query?: {
+    /**
+     * V
+     */
+    v?: string | null;
+  };
+  url: '/api/v1/users/{username}/avatars/{position}';
+};
+
+export type UsersAvatarErrors = {
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Unprocessable Content
+   */
+  422: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type UsersAvatarError = UsersAvatarErrors[keyof UsersAvatarErrors];
+
+export type UsersAvatarResponses = {
+  /**
+   * Successful Response
+   */
+  200: Blob | File;
+};
+
+export type UsersAvatarResponse = UsersAvatarResponses[keyof UsersAvatarResponses];
 
 export type HealthLiveData = {
   body?: never;
