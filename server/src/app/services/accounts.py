@@ -297,17 +297,12 @@ class Accounts:
     async def profile_of(self, username: str) -> Profile:
         """Return somebody's profile."""
         async with self._unit_of_work() as uow:
-            account = await uow.accounts.by_username(username)
-            if account is None:
-                raise UnknownUserError
-            return await self._profile(uow, account)
+            return await self._profile(uow, await self._find(uow, username))
 
     async def avatar_of(self, username: str, position: int) -> Avatar:
         """Return somebody's avatar, or the placeholder when the position is empty."""
         async with self._unit_of_work() as uow:
-            account = await uow.accounts.by_username(username)
-            if account is None:
-                raise UnknownUserError
+            account = await self._find(uow, username)
             avatar = await uow.accounts.avatar(account.id, position)
         if avatar is not None:
             return avatar
@@ -325,6 +320,14 @@ class Accounts:
         if image is None:
             raise ProfileFieldError("avatar_number")
         return image
+
+    async def _find(self, uow: AccountUnitOfWork, username: str) -> Account:
+        # The database refuses some of the names that nobody can have.
+        if USERNAME_PATTERN.fullmatch(username):
+            account = await uow.accounts.by_username(username)
+            if account is not None:
+                return account
+        raise UnknownUserError
 
     async def _ensure(self, uow: AccountUnitOfWork, identity: Identity) -> Account:
         """Return the caller's account, with the name that the login has now."""

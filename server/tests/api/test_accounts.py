@@ -92,6 +92,26 @@ def test_avatars_are_served_to_logged_in_people(api: TestClient) -> None:
     assert api.get("/api/v1/users/nobody").status_code == 404
 
 
+@pytest.mark.parametrize("name", ["%00", "demo%00", "a", "%ED%A0%80", "%F0%9F%8E%B5", "x" * 300])
+def test_impossible_names_are_unknown_people(api: TestClient, name: str) -> None:
+    assert api.get(f"/api/v1/users/{name}").status_code == 404
+    assert api.get(f"/api/v1/users/{name}/avatars/1").status_code == 404
+
+
+@pytest.mark.parametrize("value", ['"\\ud800"', '"secret-value"', "NaN", '{"\\udfff": 1}'])
+def test_refused_input_is_not_echoed(api: TestClient, value: str) -> None:
+    response = api.post(
+        "/api/v1/me/tracks",
+        content=f'{{"play_id": {value}}}'.encode(),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    errors = response.json()["errors"]
+    assert [set(error) for error in errors] == [{"type", "loc", "msg"}]
+    assert "secret-value" not in response.text
+
+
 def test_saving_a_track(api: TestClient, tmp_path: Path) -> None:
     play_id = saved(api, tmp_path)
 

@@ -3,7 +3,6 @@ from http import HTTPStatus
 from typing import Any, Final
 
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
@@ -49,11 +48,14 @@ async def validation_error(request: Request, exc: Exception) -> Response:
     """Render request validation failures as problem responses."""
     if not isinstance(exc, RequestValidationError):
         raise TypeError("Expected RequestValidationError")
+
+    # The input stays out: it may be a secret, or text that no JSON response can carry.
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
     return problem_response(
         422,
         detail="Request validation failed",
         instance=request.url.path,
-        errors=jsonable_encoder(exc.errors()),
+        errors=errors,
     )
 
 
