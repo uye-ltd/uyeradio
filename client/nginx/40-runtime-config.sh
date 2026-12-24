@@ -33,7 +33,7 @@ export CSP_CONNECT_SRC
 # Everything generated lives under /tmp (tmpfs), so the image runs with a read-only root filesystem.
 mkdir -p "$out/conf"
 # Only these variables are substituted; nginx's own $variables stay untouched.
-envsubst '${API_UPSTREAM} ${NGINX_RESOLVER}' < "$etc/default.conf.template" > "$out/conf/default.conf"
+envsubst '${API_UPSTREAM} ${ICECAST_UPSTREAM} ${NGINX_RESOLVER}' < "$etc/default.conf.template" > "$out/conf/default.conf"
 envsubst '${CSP_CONNECT_SRC}' < "$etc/security-headers.conf.template" > "$out/security-headers.conf"
 
 # Only the keys of the config schema, sorted as `pnpm config:keys` wrote them; other APP_* variables

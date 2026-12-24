@@ -1,16 +1,27 @@
 # Build the SPA, then serve it with nginx. Build context: client/.
-FROM node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS build
+FROM node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS deps
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.10.1 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # Skip lifecycle scripts: lefthook installs Git hooks and there is no repository here.
 RUN pnpm install --frozen-lockfile --ignore-scripts
+
+# The Vite dev server of compose.dev.yaml, which mounts the sources read-only over this copy.
+FROM deps AS development
+COPY . .
+RUN mkdir node_modules/.vite node_modules/.vite-temp \
+    && chown node:node node_modules/.vite node_modules/.vite-temp
+USER node
+EXPOSE 8021
+CMD ["node_modules/.bin/vite", "--host", "0.0.0.0"]
+
+FROM deps AS build
 COPY . .
 RUN pnpm build && pnpm config:keys
 
 FROM nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
 # NGINX_RESOLVER is Docker's embedded DNS; override it outside Docker.
-ENV API_UPSTREAM=http://server:8020 NGINX_RESOLVER=127.0.0.11
+ENV API_UPSTREAM=http://server:8020 ICECAST_UPSTREAM=http://icecast:8000 NGINX_RESOLVER=127.0.0.11
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY --from=build /app/dist-meta/config-keys.json /etc/uyeradio/config-keys.json
 COPY nginx/server.conf.template /etc/uyeradio/default.conf.template

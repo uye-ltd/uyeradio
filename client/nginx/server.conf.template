@@ -17,8 +17,8 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
-    # Avatar uploads.
-    client_max_body_size 30m;
+    # The profile form with its picture; the server refuses a picture over 4 MiB itself.
+    client_max_body_size 8m;
 
     gzip on;
     gzip_vary on;
@@ -29,12 +29,63 @@ server {
     # its IP changes. A variable in proxy_pass sends the original URI, query included, unchanged.
     resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
     resolver_timeout 2s;
+    # A stopped container keeps its cached address for a while; do not wait a minute on it.
+    proxy_connect_timeout 3s;
     set $api_upstream ${API_UPSTREAM};
+    set $icecast_upstream ${ICECAST_UPSTREAM};
 
-    # API and health checks go to FastAPI; nothing else does.
-    location ~ ^/(api/|live$|ready$) {
+    # API and health checks go to FastAPI; nothing else does. In production the edge sends /auth/
+    # and /api/ (except /api/v1/public/) to uye-gate, so those never arrive here; /auth/ serves the
+    # demo user of a local server.
+    location ~ ^/(api/|auth/|live$|ready$) {
         include /etc/uyeradio/proxy-headers.conf;
         proxy_pass $api_upstream;
+    }
+
+    # Server-sent events: nothing may be buffered, and the server comments every 15 seconds.
+    location = /api/v1/public/events {
+        include /etc/uyeradio/proxy-headers.conf;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Accept-Encoding "";
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        gzip off;
+        proxy_pass $api_upstream;
+    }
+
+    # The webhook of liquidsoap stays on the container network.
+    location ~ ^/internal(/|$) {
+        return 404;
+    }
+
+    # Listeners get the mounts of Icecast and nothing else: no status page, no admin pages.
+    location ~ ^/stream/(?<slug>[a-z0-9-]+)$ {
+        if ($request_method !~ ^(?:GET|HEAD)$) {
+            return 405;
+        }
+        if ($slug = admin) {
+            return 404;
+        }
+
+        # The mount without a query string.
+        rewrite ^ /$slug? break;
+
+        # One line per reconnect of every listener says nothing.
+        access_log off;
+        include /tmp/nginx/security-headers.conf;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Icy-MetaData "";
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        send_timeout 1h;
+        proxy_pass $icecast_upstream;
+    }
+
+    location /stream/ {
+        return 404;
     }
 
     location /assets/ {
