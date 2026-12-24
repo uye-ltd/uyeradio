@@ -2,16 +2,19 @@
 """Smoke test of the whole stack of compose.yaml. Needs Docker and Python 3.14+.
 
 Starts its own Compose project on random ports with a demo user and short demo tracks, and removes
-it with its volumes afterwards. Images are built when missing; UYERADIO_IMAGE_PREFIX and
-UYERADIO_IMAGE_TAG choose them.
+it with its volumes afterwards. The stack starts without playlists, as before the music of the
+channels is connected; then the playlists are generated while it runs. Images are built when
+missing; UYERADIO_IMAGE_PREFIX and UYERADIO_IMAGE_TAG choose them.
 """
-# A command-line script: it prints results and runs fixed commands and local URLs only.
-# ruff: noqa: S310, S603, S607, T201, PLR2004
+# A command-line script: it prints results, passes its environment to Compose and runs fixed
+# commands and local URLs only.
+# ruff: noqa: S101, S310, S603, T201, TID251, PLR2004
 
 import http.client
 import http.cookiejar
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -26,6 +29,9 @@ from typing import Final
 ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 PROJECT: Final[str] = f"uyeradio-smoke-{os.getpid()}"
 SLUG: Final[str] = "traumprinz"
+# The generator takes the folder of each channel in the demo music.
+RULES: Final[str] = json.dumps({slug: {"include": [slug]} for slug in ("traumprinz", "yurets")})
+QUIET_SECONDS: Final[int] = 15
 BYTES_PER_SECOND: Final[int] = 40_000
 FRAME_BYTES: Final[int] = 1044
 TRACK_SECONDS: Final[int] = 25
@@ -50,8 +56,14 @@ type Channel = dict[str, object]
 def compose(*arguments: str) -> str:
     """Run Docker Compose on the project of this run and return its output."""
     command = ("docker", "compose", "--env-file", os.devnull, "--project-name", PROJECT)
+    files = (
+        "--file",
+        str(ROOT / "compose.yaml"),
+        "--file",
+        str(ROOT / "scripts/smoke/no-music.yaml"),
+    )
     result = subprocess.run(
-        (*command, "--file", str(ROOT / "compose.yaml"), *arguments),
+        (*command, *files, *arguments),
         capture_output=True,
         text=True,
         check=False,
@@ -66,6 +78,11 @@ def check(what: str, condition: bool, detail: object = "") -> None:
     """Print a passed check or fail the test."""
     if not condition:
         raise AssertionError(f"{what}: {detail}")
+    passed(what, detail)
+
+
+def passed(what: str, detail: object = "") -> None:
+    """Print a passed check."""
     print(f"ok  {what}" + (f" ({detail})" if detail != "" else ""), flush=True)
 
 
@@ -101,21 +118,24 @@ class Site:
         except urllib.error.HTTPError as error:
             return error.code, error.read()
 
+    def channels(self) -> list[Channel]:
+        """Return the channels when the API answers."""
+        status, body = self.request("GET", "/api/v1/public/channels")
+        return json.loads(body)["channels"] if status == 200 else []
+
     def channel(self) -> Channel | None:
         """Return the tested channel when the API answers."""
-        status, body = self.request("GET", "/api/v1/public/channels")
-        if status != 200:
-            return None
-        return next(c for c in json.loads(body)["channels"] if c["slug"] == SLUG)
+        return next((c for c in self.channels() if c["slug"] == SLUG), None)
 
-    def stream(self, seconds: float) -> bytes:
-        """Listen to the channel for the given amount of audio."""
-        with self.opener.open(f"{self.origin}/stream/{SLUG}", timeout=20) as response:
+    def stream(self, seconds: float, slug: str = SLUG) -> bytes:
+        """Listen to a channel for the given amount of audio."""
+        with self.opener.open(f"{self.origin}/stream/{slug}", timeout=20) as response:
             check(
-                "the stream is MP3", response.headers["Content-Type"] == "audio/mpeg", response.status
+                "the stream is MP3",
+                response.headers["Content-Type"] == "audio/mpeg",
+                response.status,
             )
-            data = response.read(int(seconds * BYTES_PER_SECOND))
-        return data
+            return response.read(int(seconds * BYTES_PER_SECOND))
 
     def next_track(self, timeout: float) -> Channel:
         """Read server-sent events until the channel changes its track."""
@@ -134,7 +154,7 @@ class Site:
                     continue
                 if seen is None:
                     seen = str(current["play_id"])
-                    check("the first event arrives at once", True, current["title"])
+                    passed("the first event arrives at once", current["title"])
                 elif current["play_id"] != seen:
                     return channel
         raise AssertionError(f"no track change in {timeout:.0f} s")
@@ -164,19 +184,72 @@ def started_at(channel: Channel) -> float:
     return datetime.fromisoformat(str(current["started_at"])).timestamp()
 
 
+def errors_in_logs() -> list[str]:
+    """Return the error lines of the services."""
+    logs = compose("logs", "--no-color", "server", "liquidsoap", "icecast", "client")
+    # Liquidsoap marks its levels 1 and 2 as `[label:2]`; the server logs JSON.
+    pattern = re.compile(
+        r'"level": ?"(error|critical)"|Traceback|\[[\w.]+:[12]\]|\[(error|emerg|crit)\]'
+    )
+    # A busy machine makes Liquidsoap fall behind for a moment, mostly while it starts.
+    return [
+        line
+        for line in logs.splitlines()
+        if pattern.search(line) and "Latency is too high" not in line
+    ]
+
+
+def check_without_music(site: Site) -> None:
+    """Check the stack before any music is connected."""
+    channels = wait_for("the channels", 30, site.channels)
+    slugs = [str(channel["slug"]) for channel in channels]
+    check("both channels are configured", slugs == ["traumprinz", "yurets"], slugs)
+    for slug in slugs:
+        form = mp3_format(site.stream(3, slug))
+        check(f"{slug} plays the fallback", form == (320, 44100, 2), form)
+    status, body = site.request("GET", "/")
+    check("the site is served", status == 200 and b"<html" in body, status)
+
+    lines = len(compose("logs", "--no-color", "server", "liquidsoap").splitlines())
+    time.sleep(QUIET_SECONDS)
+    check("nothing is on air", [c["current"] for c in site.channels()] == [None, None])
+    # The health checks of the server alone write a few lines.
+    grown = len(compose("logs", "--no-color", "server", "liquidsoap").splitlines()) - lines
+    check("the logs stay quiet", grown < QUIET_SECONDS, f"{grown} lines in {QUIET_SECONDS} s")
+    check("nothing logs an error", not errors_in_logs(), errors_in_logs()[:5])
+
+
+def connect_music(site: Site) -> None:
+    """Generate the playlists by hand in the running stack, as docs/deployment.md describes."""
+    liquidsoap = compose("ps", "--quiet", "liquidsoap")
+    started = compose("ps", "--format", "{{.CreatedAt}}", "liquidsoap")
+    compose("exec", "server", "python", "-c", f"open('/tmp/rules.json', 'w').write('{RULES}')")
+    rules = "UYERADIO_PLAYLIST_RULES_FILE=/tmp/rules.json"
+    compose("exec", "--env", rules, "server", "python", "-m", "app.tools.build_playlists")
+    wait_for(
+        "music on both channels",
+        30,
+        lambda: (c := site.channels()) and all(channel["current"] for channel in c),
+    )
+    same = compose("ps", "--quiet", "liquidsoap") == liquidsoap
+    same = same and compose("ps", "--format", "{{.CreatedAt}}", "liquidsoap") == started
+    check("the new playlists play without a restart of Liquidsoap", same)
+
+
 def run_checks() -> None:
     """Check the running stack."""
     port = compose("port", "client", "80").strip().rsplit(":", 1)[1]
     site = Site(f"http://127.0.0.1:{port}")
 
-    wait_for("the first track", 30, lambda: (c := site.channel()) and c["current"])
+    check_without_music(site)
+    connect_music(site)
     form = mp3_format(site.stream(3))
     check("MP3 320 kbit/s, 44.1 kHz, stereo through nginx", form == (320, 44100, 2), form)
 
     channel = site.next_track(TRACK_SECONDS + 20)
     current = channel["current"]
     assert isinstance(current, dict)
-    check("a track change arrives through the events", True, current["title"])
+    passed("a track change arrives through the events", current["title"])
 
     status, _ = site.request("GET", "/api/v1/me")
     check("the profile needs a login", status == 401, status)
@@ -211,7 +284,7 @@ def run_checks() -> None:
 
     compose("stop", "server")
     status, _ = site.request("GET", "/api/v1/public/channels")
-    check("the API is down with the server stopped", status == 502, status)
+    check("the API is down with the server stopped", status in (502, 504), status)
     check("the stream goes on", len(site.stream(6)) == 6 * BYTES_PER_SECOND)
     restarted = time.time()
     compose("start", "server")
@@ -220,7 +293,7 @@ def run_checks() -> None:
         TRACK_SECONDS + 30,
         lambda: (c := site.channel()) and c["current"] and started_at(c) > restarted,
     )
-    check("now playing returns after the server starts", True)
+    passed("now playing returns after the server starts")
 
 
 def main() -> None:

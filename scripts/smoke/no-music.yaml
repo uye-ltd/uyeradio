@@ -1,0 +1,9 @@
+# For scripts/smoke_test.py, on top of compose.yaml: a server before its music is connected, with
+# an empty playlists volume and no rules file. The demo tracks exist, their playlists do not.
+services:
+  demo-music:
+    command: [sh, /demo-music.sh, /etc/uyeradio/channels.json, /music, /tmp]
+
+  server:
+    environment:
+      UYERADIO_PLAYLIST_RULES_FILE: !reset null

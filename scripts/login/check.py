@@ -3,8 +3,9 @@
 `keycloak_client` and `checks` come from the tests of infra-keycloak: they act as the browser on
 Keycloak's own pages and as its administrator. Standard library only.
 """
-# A command-line script against local URLs; the password belongs to a throwaway realm.
-# ruff: noqa: PLR2004
+# A command-line script against local URLs; the password belongs to a throwaway realm, and the
+# helpers of infra-keycloak have no types.
+# ruff: noqa: ANN401, PLR2004, TID251
 
 import http.client
 import json
@@ -45,7 +46,9 @@ class Visitor:
 
     def request(self, method: str, path: str, body: object = None) -> Answer:
         """Send a request to the edge as a page of the site would."""
-        connection = http.client.HTTPConnection("127.0.0.1", int(os.environ["EDGE_PORT"]), timeout=30)
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", int(os.environ["EDGE_PORT"]), timeout=30
+        )
         headers = {"Host": HOST, "Origin": ORIGIN, "Content-Type": "application/json"}
         if self.cookies:
             headers["Cookie"] = "; ".join(f"{name}={value}" for name, value in self.cookies.items())
@@ -65,7 +68,10 @@ class Visitor:
         """Follow /auth/login or /auth/register to the page of Keycloak."""
         status, headers, _ = self.request("GET", path)
         location = headers["Location"]
-        expect(status in (302, 303) and location.startswith(f"{PUBLIC}/realms/uye/"), f"{path} leads to Keycloak")
+        expect(
+            status in (302, 303) and location.startswith(f"{PUBLIC}/realms/uye/"),
+            f"{path} leads to Keycloak",
+        )
         return self.keycloak.open(location)
 
     def finish(self, target: str) -> None:
@@ -74,7 +80,9 @@ class Visitor:
         url = urlsplit(self.keycloak.url)
         status, headers, _ = self.request("GET", f"{url.path}?{url.query}")
         expect(
-            status in (302, 303) and headers["Location"].endswith(target) and SESSION in self.cookies,
+            status in (302, 303)
+            and headers["Location"].endswith(target)
+            and SESSION in self.cookies,
             f"the gate opens a session and returns to {target}",
         )
 
@@ -116,7 +124,10 @@ def main() -> None:
     change_password(newcomer.keycloak.open(link("newcomer@example.com", 1)), PASSWORD)
     newcomer.finish("/profile_edit")
     status, profile = newcomer.profile()
-    expect((status, profile["username"]) == (200, "Newcomer"), "register: the free name is the profile's")
+    expect(
+        (status, profile["username"]) == (200, "Newcomer"),
+        "register: the free name is the profile's",
+    )
 
     play = current_play(newcomer)
     status, _, _ = newcomer.request("POST", "/api/v1/me/tracks", {"play_id": play})
@@ -132,22 +143,35 @@ def main() -> None:
 
     # A name taken in another case.
     page = register(Visitor(), "copycat@example.com", "NEWCOMER")
-    expect(TAKEN in page.text and not config.user_id("uye", "copycat@example.com"), "register: NEWCOMER is taken")
+    expect(
+        TAKEN in page.text and not config.user_id("uye", "copycat@example.com"),
+        "register: NEWCOMER is taken",
+    )
 
     # An account without a name, as one of uyepress or Lexikon.
     create_user("uye", "old-hand@example.com")
     old = Visitor()
     old.open("/auth/login?next=/home").password("old-hand@example.com", PASSWORD)
-    expect(old.keycloak.code is None and asks_for_name(old.keycloak), "login: an account without a name is asked for it")
+    expect(
+        old.keycloak.code is None and asks_for_name(old.keycloak),
+        "login: an account without a name is asked for it",
+    )
     choose_name(old.keycloak, "newcomer")
-    expect(old.keycloak.code is None and TAKEN in old.keycloak.text, "login: a taken name is refused")
+    expect(
+        old.keycloak.code is None and TAKEN in old.keycloak.text, "login: a taken name is refused"
+    )
     choose_name(old.keycloak, "OldHand")
     old.finish("/home")
     status, profile = old.profile()
-    expect((status, profile["username"]) == (200, "OldHand"), "login: the chosen name is the profile's")
+    expect(
+        (status, profile["username"]) == (200, "OldHand"), "login: the chosen name is the profile's"
+    )
 
     status, _, body = old.request("GET", "/api/v1/users/newcomer")
-    expect(status == 200 and json.loads(body)["username"] == "Newcomer", "a signed-in user sees other profiles")
+    expect(
+        status == 200 and json.loads(body)["username"] == "Newcomer",
+        "a signed-in user sees other profiles",
+    )
 
 
 if __name__ == "__main__":
