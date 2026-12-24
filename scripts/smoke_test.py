@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Smoke test of the whole stack of compose.yaml. Needs Docker and Python 3.14+.
+
+Starts its own Compose project on random ports with a demo user and short demo tracks, and removes
+it with its volumes afterwards. Images are built when missing; UYERADIO_IMAGE_PREFIX and
+UYERADIO_IMAGE_TAG choose them.
+"""
+# A command-line script: it prints results and runs fixed commands and local URLs only.
+# ruff: noqa: S310, S603, S607, T201, PLR2004
+
+import http.client
+import http.cookiejar
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import Final
+
+ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+PROJECT: Final[str] = f"uyeradio-smoke-{os.getpid()}"
+SLUG: Final[str] = "traumprinz"
+BYTES_PER_SECOND: Final[int] = 40_000
+FRAME_BYTES: Final[int] = 1044
+TRACK_SECONDS: Final[int] = 25
+
+# The developer's own settings stay out: the test needs the demo music and a demo user.
+ENVIRONMENT: Final[dict[str, str]] = {
+    **{
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("UYERADIO_") or name.startswith("UYERADIO_IMAGE_")
+    },
+    "UYERADIO_ENVIRONMENT": "test",
+    "UYERADIO_DEV_USER": "demo",
+    "UYERADIO_CLIENT_PORT": "0",
+    "UYERADIO_POSTGRES_PORT": "0",
+    "UYERADIO_DEMO_SECONDS": str(TRACK_SECONDS),
+}
+
+type Channel = dict[str, object]
+
+
+def compose(*arguments: str) -> str:
+    """Run Docker Compose on the project of this run and return its output."""
+    command = ("docker", "compose", "--env-file", os.devnull, "--project-name", PROJECT)
+    result = subprocess.run(
+        (*command, "--file", str(ROOT / "compose.yaml"), *arguments),
+        capture_output=True,
+        text=True,
+        check=False,
+        env=ENVIRONMENT,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"compose {' '.join(arguments)}\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def check(what: str, condition: bool, detail: object = "") -> None:
+    """Print a passed check or fail the test."""
+    if not condition:
+        raise AssertionError(f"{what}: {detail}")
+    print(f"ok  {what}" + (f" ({detail})" if detail != "" else ""), flush=True)
+
+
+def wait_for[T](what: str, timeout: float, condition: Callable[[], T | None]) -> T:
+    """Poll until the condition returns a true value."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if value := condition():
+            return value
+        time.sleep(0.5)
+    raise AssertionError(f"timed out after {timeout:.0f} s: {what}")
+
+
+class Site:
+    """The stack as a browser sees it: everything goes through the client's nginx."""
+
+    def __init__(self, origin: str) -> None:
+        self.origin = origin
+        cookies = urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), cookies)
+
+    def request(self, method: str, path: str, body: object = None) -> tuple[int, bytes]:
+        """Send one request, with a JSON body when given."""
+        request = urllib.request.Request(
+            self.origin + path,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"} if body is not None else {},
+            method=method,
+        )
+        try:
+            with self.opener.open(request, timeout=20) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
+
+    def channel(self) -> Channel | None:
+        """Return the tested channel when the API answers."""
+        status, body = self.request("GET", "/api/v1/public/channels")
+        if status != 200:
+            return None
+        return next(c for c in json.loads(body)["channels"] if c["slug"] == SLUG)
+
+    def stream(self, seconds: float) -> bytes:
+        """Listen to the channel for the given amount of audio."""
+        with self.opener.open(f"{self.origin}/stream/{SLUG}", timeout=20) as response:
+            check(
+                "the stream is MP3", response.headers["Content-Type"] == "audio/mpeg", response.status
+            )
+            data = response.read(int(seconds * BYTES_PER_SECOND))
+        return data
+
+    def next_track(self, timeout: float) -> Channel:
+        """Read server-sent events until the channel changes its track."""
+        seen: str | None = None
+        deadline = time.monotonic() + timeout
+        with self.opener.open(f"{self.origin}/api/v1/public/events", timeout=20) as response:
+            content_type = response.headers["Content-Type"]
+            check("the events are server-sent", content_type.startswith("text/event-stream"))
+            while time.monotonic() < deadline:
+                line = response.readline().decode()
+                if not line.startswith("data:"):
+                    continue
+                channel: Channel = json.loads(line.removeprefix("data:"))
+                current = channel["current"]
+                if channel["slug"] != SLUG or not isinstance(current, dict):
+                    continue
+                if seen is None:
+                    seen = str(current["play_id"])
+                    check("the first event arrives at once", True, current["title"])
+                elif current["play_id"] != seen:
+                    return channel
+        raise AssertionError(f"no track change in {timeout:.0f} s")
+
+
+def mp3_format(data: bytes) -> tuple[int, int, int]:
+    """Return bitrate, sample rate and channels of two consecutive MPEG-1 layer III frames."""
+    bitrates = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0)
+    rates = (44100, 48000, 32000, 0)
+    for start in range(len(data) - 2 * FRAME_BYTES - 4):
+        header = data[start : start + 4]
+        if header[0] != 0xFF or header[1] & 0xFE != 0xFA:
+            continue
+        bitrate, rate = bitrates[header[2] >> 4], rates[header[2] >> 2 & 3]
+        if not bitrate or not rate:
+            continue
+        following = start + 144_000 * bitrate // rate + (header[2] >> 1 & 1)
+        if data[following : following + 2] == header[:2]:
+            return bitrate, rate, 1 if header[3] >> 6 == 3 else 2
+    raise AssertionError("no MP3 frames in the stream")
+
+
+def started_at(channel: Channel) -> float:
+    """Return when the current track of a channel began, as Unix time."""
+    current = channel["current"]
+    assert isinstance(current, dict)
+    return datetime.fromisoformat(str(current["started_at"])).timestamp()
+
+
+def run_checks() -> None:
+    """Check the running stack."""
+    port = compose("port", "client", "80").strip().rsplit(":", 1)[1]
+    site = Site(f"http://127.0.0.1:{port}")
+
+    wait_for("the first track", 30, lambda: (c := site.channel()) and c["current"])
+    form = mp3_format(site.stream(3))
+    check("MP3 320 kbit/s, 44.1 kHz, stereo through nginx", form == (320, 44100, 2), form)
+
+    channel = site.next_track(TRACK_SECONDS + 20)
+    current = channel["current"]
+    assert isinstance(current, dict)
+    check("a track change arrives through the events", True, current["title"])
+
+    status, _ = site.request("GET", "/api/v1/me")
+    check("the profile needs a login", status == 401, status)
+    status, _ = site.request("GET", "/auth/login?next=/api/v1/me")
+    check("the demo user signs in", status == 200, status)
+    status, _ = site.request("POST", "/api/v1/me/tracks", {"play_id": current["play_id"]})
+    check("the demo user saves the track", status == 201, status)
+    status, body = site.request("GET", "/api/v1/me")
+    profile = json.loads(body)
+    check(
+        "the profile lists it",
+        status == 200 and [t["title"] for t in profile["tracks"]] == [current["title"]],
+        profile.get("username"),
+    )
+
+    for method, path in (("GET", "/internal/tracks"), ("POST", "/internal/tracks")):
+        status, _ = site.request(method, path, {} if method == "POST" else None)
+        check(f"{method} {path} is unreachable", status == 404, status)
+    for path in ("/stream/admin", "/stream/status-json.xsl", "/stream/admin/stats.xsl"):
+        status, _ = site.request("GET", path)
+        check(f"{path} of Icecast is unreachable", status == 404, status)
+    for path in ("/admin/stats.xsl", "/status-json.xsl"):
+        _, body = site.request("GET", path)
+        check(f"{path} is a page of the client", b"icestats" not in body and b"<html" in body)
+    status, _ = site.request("POST", f"/stream/{SLUG}", {})
+    check("the stream takes no uploads", status == 405, status)
+    published = [
+        line for line in compose("ps", "--format", "{{.Service}} {{.Ports}}").splitlines()
+        if "->" in line and line.split()[0] not in ("client", "postgres")
+    ]  # fmt: skip
+    check("server, Icecast and Liquidsoap publish no ports", not published, published)
+
+    compose("stop", "server")
+    status, _ = site.request("GET", "/api/v1/public/channels")
+    check("the API is down with the server stopped", status == 502, status)
+    check("the stream goes on", len(site.stream(6)) == 6 * BYTES_PER_SECOND)
+    restarted = time.time()
+    compose("start", "server")
+    wait_for(
+        "now playing after the start",
+        TRACK_SECONDS + 30,
+        lambda: (c := site.channel()) and c["current"] and started_at(c) > restarted,
+    )
+    check("now playing returns after the server starts", True)
+
+
+def main() -> None:
+    """Start the stack, check it and remove it."""
+    # An interrupted run cleans up too.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    began = time.monotonic()
+    try:
+        compose("up", "--detach", "--wait", "--wait-timeout", "180")
+        run_checks()
+    except BaseException:
+        print(compose("logs", "--no-color", "--tail", "40"), file=sys.stderr)
+        raise
+    finally:
+        compose("down", "--volumes", "--remove-orphans")
+    print(f"\nsmoke test passed in {time.monotonic() - began:.0f} s")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (AssertionError, RuntimeError, http.client.HTTPException, OSError) as error:
+        sys.exit(f"FAILED: {error}")
