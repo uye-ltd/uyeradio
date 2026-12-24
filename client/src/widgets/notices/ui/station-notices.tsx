@@ -12,7 +12,7 @@ import { loginErrorMessage } from '../model/login-error';
 
 const REFUSALS: Readonly<Record<NameRefusal, string>> = {
   username_required: 'Your account has no listener name yet. Log in again to choose one.',
-  username_taken: 'Another listener already has your name. Change it and log in again.',
+  username_taken: 'Another listener already has your name. Only an administrator can change it.',
 };
 
 export interface StationNoticesProps {
