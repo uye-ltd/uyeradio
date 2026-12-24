@@ -131,7 +131,9 @@ def test_the_form_applies_everything_at_once(api: TestClient, tmp_path: Path) ->
 
 
 def test_a_library_avatar_an_empty_file_input_and_clearing_the_bio(api: TestClient) -> None:
-    api.patch("/api/v1/me", data={"bio": "text"}, files={"avatar_file": ("", b"")})
+    # A new account starts with random avatars, so the first one is set here.
+    first = {"bio": "text", "avatar_number": "3"}
+    api.patch("/api/v1/me", data=first, files={"avatar_file": ("", b"")})
     before = me(api)
 
     after = api.patch(
