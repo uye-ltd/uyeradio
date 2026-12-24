@@ -86,7 +86,7 @@ Set the uye-gate variables of the site together: an incomplete site stops uye-ga
 | `/stream/` | client | no buffering, `proxy_read_timeout 1h`, `send_timeout 1h`, no access log |
 | everything else | client | |
 
-Keep the original `Host` and overwrite the `X-Forwarded-*` headers. Do not route `/internal/`, `/metrics`, `/live` or `/ready` to uye-gate or to the server.
+Keep the original `Host` and overwrite the `X-Forwarded-*` headers. Do not route `/internal/`, `/metrics`, `/live` or `/ready` to uye-gate or to the server; the client answers 404 for them.
 
 The client image sends the Content Security Policy and the other security headers ([client/nginx](../client/nginx/security-headers.conf.template)). The edge adds HSTS and `X-Request-ID` and no CSP of its own: two policies would both apply.
 
@@ -114,7 +114,7 @@ Prometheus scrapes `http://uyeradio-server:8020/metrics` on the internal network
 6. Merge infra-ansible and run its playbook. It puts the channel list and a rules file containing `{}` on the host.
 7. Point the DNS of `radio.uye.rocks` at the server, then merge infra-edge.
 8. [Import the avatars](#avatar-library).
-9. Check: both channels play (the fallback chord until the music is connected), `https://radio.uye.rocks/api/v1/public/channels` lists two channels, sign in works, `/internal/tracks` and `/stream/status-json.xsl` answer 404.
+9. Check: both channels play (the fallback chord until the music is connected), `https://radio.uye.rocks/api/v1/public/channels` lists two channels, sign in works, `/internal/tracks`, `/ready` and `/stream/status-json.xsl` answer 404.
 
 ## Connect the music
 

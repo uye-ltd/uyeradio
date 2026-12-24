@@ -268,6 +268,9 @@ def run_checks() -> None:
     for method, path in (("GET", "/internal/tracks"), ("POST", "/internal/tracks")):
         status, _ = site.request(method, path, {} if method == "POST" else None)
         check(f"{method} {path} is unreachable", status == 404, status)
+    for path in ("/live", "/ready", "/metrics"):
+        status, _ = site.request("GET", path)
+        check(f"{path} of the server is unreachable", status == 404, status)
     for path in ("/stream/admin", "/stream/status-json.xsl", "/stream/admin/stats.xsl"):
         status, _ = site.request("GET", path)
         check(f"{path} of Icecast is unreachable", status == 404, status)

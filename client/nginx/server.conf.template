@@ -34,10 +34,10 @@ server {
     set $api_upstream ${API_UPSTREAM};
     set $icecast_upstream ${ICECAST_UPSTREAM};
 
-    # API and health checks go to FastAPI; nothing else does. In production the edge sends /auth/
+    # The API goes to FastAPI; nothing else does. In production the edge sends /auth/
     # and /api/ (except /api/v1/public/) to uye-gate, so those never arrive here; /auth/ serves the
     # demo user of a local server.
-    location ~ ^/(api/|auth/|live$|ready$) {
+    location ~ ^/(api|auth)/ {
         include /etc/uyeradio/proxy-headers.conf;
         proxy_pass $api_upstream;
     }
@@ -54,8 +54,9 @@ server {
         proxy_pass $api_upstream;
     }
 
-    # The webhook of liquidsoap stays on the container network.
-    location ~ ^/internal(/|$) {
+    # The webhook, the health checks and the metrics of the server stay on the container network. Without
+    # this, the SPA shell would answer 200 for them.
+    location ~ ^/(internal|live|ready|metrics)(/|$) {
         return 404;
     }
 
