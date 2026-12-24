@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: uv
-    directory: "/"
+    directory: /server
     schedule:
       interval: weekly
     groups:
@@ -10,25 +10,31 @@ updates:
       development:
         dependency-type: development
 
-  - package-ecosystem: docker
-    directory: "/"
+  - package-ecosystem: npm
+    directory: /client
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # typescript-eslint does not support TypeScript 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    groups:
+      production:
+        dependency-type: production
+      development:
+        dependency-type: development
 
-  - package-ecosystem: docker-compose
-    directory: "/"
+  - package-ecosystem: docker
+    directories: [/server, /client]
     schedule:
       interval: weekly
 
   - package-ecosystem: github-actions
-    directory: "/"
+    directory: /
     schedule:
       interval: weekly
     groups:
       actions:
-        patterns: ["*"]
-
-  - package-ecosystem: pre-commit
-    directory: "/"
-    schedule:
-      interval: weekly
+        patterns: ['*']

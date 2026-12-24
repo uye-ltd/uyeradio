@@ -1,0 +1,25 @@
+# The local Postgres of the development server, on 127.0.0.1:5434.
+name: uyeradio
+
+services:
+  postgres:
+    image: postgres:18
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      # Local development passwords only; production roles come from infra-postgres.
+      POSTGRES_PASSWORD: ${UYERADIO_POSTGRES_PASSWORD:-postgres}
+      UYERADIO_OWNER_PASSWORD: ${UYERADIO_OWNER_PASSWORD:-uyeradio_owner}
+      UYERADIO_APP_PASSWORD: ${UYERADIO_APP_PASSWORD:-uyeradio_app}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./scripts/postgres/init-tenant.sh:/docker-entrypoint-initdb.d/10-tenant.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "postgres", "--dbname", "uyeradio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres:

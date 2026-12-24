@@ -1,0 +1,70 @@
+# Git hooks for the monorepo. Install with `pnpm --dir client exec lefthook install`;
+# run one manually with `pnpm --dir client exec lefthook run pre-commit`.
+# Globs match repository-relative paths and `*` also matches `/`. `root` runs a job in that
+# directory, keeps only staged files under it, and passes {staged_files} relative to it.
+rc: client/scripts/hooks-env.sh
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: server-ruff
+      group:
+        piped: true
+        jobs:
+          - name: ruff-format
+            root: server/
+            glob: '*.{py,pyi}'
+            run: uv run --quiet ruff format {staged_files}
+            stage_fixed: true
+          - name: ruff-check
+            root: server/
+            glob: '*.{py,pyi}'
+            run: uv run --quiet ruff check --fix {staged_files}
+            stage_fixed: true
+    - name: client-format
+      group:
+        piped: true
+        jobs:
+          - name: eslint
+            root: client/
+            glob: '*.{ts,tsx,mjs}'
+            run: pnpm exec eslint --max-warnings 0 --no-warn-ignored --fix {staged_files}
+            stage_fixed: true
+          - name: prettier
+            root: client/
+            glob: '*.{ts,tsx,js,mjs,json,css,md,yml,yaml,html}'
+            run: pnpm exec prettier --write --ignore-unknown {staged_files}
+            stage_fixed: true
+    - name: stylelint
+      root: client/
+      glob: 'client/src/*.css'
+      run: pnpm exec stylelint --fix {staged_files}
+      stage_fixed: true
+    - name: typecheck
+      root: client/
+      glob: '*.{ts,tsx,css}'
+      run: pnpm typecheck
+    - name: steiger
+      root: client/
+      glob: 'client/src/*'
+      run: pnpm lint:arch
+    - name: actionlint
+      glob: '.github/workflows/*.{yml,yaml}'
+      run: actionlint {staged_files}
+    - name: hadolint
+      glob: '*Dockerfile'
+      run: hadolint {staged_files}
+    - name: secrets
+      run: gitleaks git --pre-commit --staged --redact --no-banner
+    - name: large-files
+      run: |
+        for file in {staged_files}; do
+          if [ -f "$file" ] && [ "$(wc -c < "$file")" -gt 512000 ]; then
+            echo "$file is larger than 500 KB"; exit 1
+          fi
+        done
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm --dir client exec commitlint --edit {1}
