@@ -12,6 +12,7 @@ Before editing, read every guide that applies.
 - Work in `server/`, including tests → [Backend](server/AGENTS.md).
 - Work on `stream/`, `channels/`, the track webhook, or stream URLs → [Streaming contract](docs/agents/streaming.md).
 - Work on `scripts/`, `compose.yaml`, local services, or CI → [Local development](docs/agents/local-dev.md).
+- Change production settings, images, ports, volumes, or edge routes → [Deployment](docs/deployment.md), in the same change.
 
 ## Local verification
 

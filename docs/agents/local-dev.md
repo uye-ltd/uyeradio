@@ -4,18 +4,23 @@
 
 | Service | Address | Started by |
 | --- | --- | --- |
-| Postgres | 127.0.0.1:5434 | `docker compose up -d postgres` |
-| FastAPI | 127.0.0.1:8020 | `uv run poe serve` in `server/` |
-| Vite | 127.0.0.1:8021 | `pnpm dev` in `client/` |
-| Client image | 127.0.0.1:8022 | `docker run -p 127.0.0.1:8022:80 <image>` |
+| Everything, with hot reload and demo music | ports below | `docker compose -f compose.dev.yaml up --build` |
+| Postgres | 127.0.0.1:5434 | either Compose file; alone: `docker compose up -d postgres` |
+| FastAPI | 127.0.0.1:8020 | `compose.dev.yaml` or `uv run poe serve` in `server/` |
+| Vite | 127.0.0.1:8021 | `compose.dev.yaml` or `pnpm dev` in `client/` |
+| Icecast | 127.0.0.1:8023 | `compose.dev.yaml` |
+| Client image | 127.0.0.1:8022 | `docker compose up --build -d` (the whole stack from built images) |
 
-- `compose.yaml` holds only Postgres. `scripts/postgres/init-tenant.sh` creates the database and roles when the volume is empty.
-- Vite proxies `/api` and `/auth` to FastAPI and `/stream` to Icecast on 127.0.0.1:8023, removing the prefix. The client image proxies `/api`, `/live`, and `/ready` to `API_UPSTREAM` (default `http://server:8020`).
-- `scripts/demo-music.sh` generates music for the streaming images.
+- `scripts/postgres/init-tenant.sh` creates the database and roles when the Postgres volume is empty. The two Compose files are separate projects with separate volumes and both publish 5434: run one Postgres at a time.
+- `compose.dev.yaml` mounts `server/src` and the client sources read-only and runs the `development` stage of each Dockerfile. Rebuild after a dependency change.
+- Vite proxies `/api` and `/auth` to FastAPI and `/stream` to Icecast, removing the prefix (`DEV_API_PROXY_TARGET`, `DEV_STREAM_PROXY_TARGET`).
+- The client image proxies `/api`, `/auth`, `/live` and `/ready` to `API_UPSTREAM` (default `http://server:8020`) and `/stream/<slug>` to `ICECAST_UPSTREAM` (default `http://icecast:8000`).
+- `scripts/demo-music.sh` generates demo tracks and playlists.
+- `scripts/smoke_test.py` checks the stack of `compose.yaml`; `scripts/login-test.sh` adds Keycloak and uye-gate (`compose.auth.yaml`).
 
 ## Hooks and CI
 
 - `lefthook.yml` formats and lints staged files, scans for secrets, and checks commit messages. Its tools are pinned in `client/mise.toml`.
 - The Claude Code hooks in `.claude/` format and check the edited file and, at Stop, run `poe quick` when server Python files changed; they do not replace `poe check` or `pnpm check`.
-- `.github/workflows/server-ci.yml` and `client-ci.yml` run the checks, audits, image builds, and image scans.
-- Images are built from `server/` and `client/`. Lint Dockerfiles with `hadolint`, workflows with `actionlint`.
+- `.github/workflows/server-ci.yml`, `client-ci.yml` and `stream-ci.yml` run the checks, audits, image builds, image scans and the smoke test on pull requests. `deploy.yml` calls them on a push to `main` and then releases the images ([deployment](../deployment.md)).
+- Images are built from `server/`, `client/`, `stream/icecast/` and `stream/liquidsoap/`. Lint Dockerfiles with `hadolint`, workflows with `actionlint`.
