@@ -78,7 +78,8 @@ jobs:
             echo "The container started with an invalid APP_API_BASE_URL" >&2
             exit 1
           fi
-      - run: docker run --detach --name client --publish 8022:80 uyeradio-client:ci
+      # No server here: the tests use the mocks of the bundle.
+      - run: docker run --detach --name client --publish 8022:80 -e APP_ENABLE_MOCKS=true uyeradio-client:ci
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           working_directory: client
