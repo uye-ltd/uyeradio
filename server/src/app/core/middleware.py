@@ -1,10 +1,12 @@
 import time
+from collections.abc import Sequence
 from typing import Final, final
 from uuid import UUID, uuid4
 
 import structlog
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.metrics import HTTP_DURATION, HTTP_IN_PROGRESS, HTTP_REQUESTS
@@ -95,6 +97,20 @@ class RequestMiddleware:
                 )
 
             structlog.contextvars.reset_contextvars(**tokens)
+
+
+@final
+class HostMiddleware:
+    """Refuse requests for unknown hosts, except `/metrics`, which is scraped by container IP."""
+
+    def __init__(self, app: ASGIApp, *, allowed_hosts: Sequence[str]) -> None:
+        self.app = app
+        self.checked = TrustedHostMiddleware(app, allowed_hosts)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Choose the checked or the open way by the exact path."""
+        scraped = scope["type"] == "http" and scope["path"] == "/metrics"
+        await (self.app if scraped else self.checked)(scope, receive, send)
 
 
 @final

@@ -10,7 +10,6 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.dependencies.container import get_container
 from app.api.dev_auth import router as dev_auth_router
@@ -21,7 +20,7 @@ from app.api.v1 import router as v1_router
 from app.config import Settings, load_settings
 from app.container import AppContainer, open_container, refresh_metrics
 from app.core.logging import configure_logging
-from app.core.middleware import BodyLimitMiddleware, RequestMiddleware
+from app.core.middleware import BodyLimitMiddleware, HostMiddleware, RequestMiddleware
 from app.core.telemetry import configure_tracing
 from app.services.accounts import MAX_AVATAR_BYTES
 
@@ -71,7 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     allowed_hosts = sorted(set(config.allowed_hosts) | {"localhost", "127.0.0.1"})
-    application.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+    application.add_middleware(HostMiddleware, allowed_hosts=allowed_hosts)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,

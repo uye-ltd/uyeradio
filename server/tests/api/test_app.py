@@ -93,6 +93,18 @@ def test_trusted_hosts(settings: Settings) -> None:
         assert client.get("/live", headers={"Host": "127.0.0.1"}).status_code == 200
 
 
+def test_only_the_metrics_answer_under_any_host(settings: Settings) -> None:
+    settings = settings.model_copy(update={"allowed_hosts": ["example.test"]})
+    scraped = {"Host": "172.20.0.5:8020"}
+
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/metrics", headers=scraped).status_code == 200
+        for path in ("/live", "/ready", "/metrics/", "/metricsx", "/api/v1/public/channels"):
+            response = client.get(path, headers=scraped, follow_redirects=False)
+            assert response.status_code == 400, path
+        assert client.post("/internal/tracks", headers=scraped).status_code == 400
+
+
 def test_cors_preflight_allows_configured_origin_and_headers(settings: Settings) -> None:
     settings = settings.model_copy(update={"cors_origins": ["https://app.example"]})
 

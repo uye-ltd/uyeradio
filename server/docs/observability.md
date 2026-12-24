@@ -17,7 +17,7 @@ Each HTTP request receives a UUID `X-Request-ID`. A valid incoming UUID is prese
 | `app_channel_playlist_built` | 1 when the server's latest build of the channel's playlist succeeded, 0 when it failed or the rules file is unreadable, by `channel` |
 | `app_sse_connections` | Open event streams |
 
-The Prometheus client also exposes its default Python and process metrics. `/metrics` runs the same database probe as `/ready` before exporting. Avoid raw paths, IDs, query text, or user data in labels. `/metrics` shares the application port: the client nginx does not proxy it, and it must stay off the public network. The container runs one worker, avoiding Prometheus multiprocess setup.
+The Prometheus client also exposes its default Python and process metrics. `/metrics` runs the same database probe as `/ready` before exporting. Avoid raw paths, IDs, query text, or user data in labels. `/metrics` shares the application port: the client nginx does not proxy it, and it must stay off the public network. It is the only path that answers under any host name, because it is scraped by container IP. The container runs one worker, avoiding Prometheus multiprocess setup.
 
 Set `UYERADIO_OTLP_ENDPOINT` to a full OTLP/HTTP trace endpoint such as `http://collector:4318/v1/traces` to enable FastAPI request spans. Probe and metrics routes are not traced. Otherwise tracing is inactive. The repository does not run a collector.
 
