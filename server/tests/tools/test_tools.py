@@ -35,6 +35,17 @@ def test_playlists_are_built_from_the_rules(
     assert (environment / "playlists" / "one.m3u8").is_file()
 
 
+def test_a_failed_channel_fails_the_build(
+    environment: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rules = environment / "rules.json"
+    rules.write_text(json.dumps({"one": {"include": ["gone"]}}))
+    monkeypatch.setenv("UYERADIO_PLAYLIST_RULES_FILE", str(rules))
+
+    with pytest.raises(SystemExit, match="not built: one"):
+        build_playlists.main([])
+
+
 @pytest.mark.parametrize(
     ("argv", "rules", "message"),
     [

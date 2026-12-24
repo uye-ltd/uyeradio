@@ -18,7 +18,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit("Set UYERADIO_PLAYLIST_RULES_FILE")
     try:
         channels = load_channels(settings.channels_file, required=True)
-        build_playlists(
+        outcomes = build_playlists(
             rules,
             [channel.slug for channel in channels],
             settings.music_dir,
@@ -26,6 +26,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         raise SystemExit(f"Playlists not built: {exc}") from exc
+
+    failed = [slug for slug, outcome in outcomes.items() if outcome == "failed"]
+    if failed:
+        raise SystemExit(f"Playlists not built: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

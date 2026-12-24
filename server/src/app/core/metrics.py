@@ -53,6 +53,11 @@ CHANNEL_TRACK_AGE: Final[Gauge] = Gauge(
     "Seconds since the current track of the channel started",
     ["channel"],
 )
+PLAYLIST_BUILT: Final[Gauge] = Gauge(
+    "app_channel_playlist_built",
+    "Whether the latest build of the channel's playlist succeeded",
+    ["channel"],
+)
 SSE_CONNECTIONS: Final[Gauge] = Gauge("app_sse_connections", "Open event streams")
 
 

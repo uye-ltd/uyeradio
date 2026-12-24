@@ -133,7 +133,7 @@ Not connected yet. Until then both channels play the fallback chord, `current` i
    docker compose exec uyeradio-server python -m app.tools.build_playlists
    ```
 
-4. **Check.** The command logs `playlist_built` with `result` (`written`, `unchanged` or `empty`) and the number of tracks for each channel. `empty` means no file matched; `playlist_folder_missing` names a wrong `include`. Within seconds `/api/v1/public/channels` shows `current` for the channel.
+4. **Check.** The command logs `playlist_built` with `result` (`written`, `unchanged` or `empty`) and the number of tracks for each channel. `empty` means no file matched. `playlist_failed` gives the reason, such as a wrong `include`; the channel then keeps its playlist and the command fails. Within seconds `/api/v1/public/channels` shows `current` for the channel.
 
 No release and no restart of Liquidsoap is needed when a playlist appears or changes: it checks the files every 5 seconds. A rules file is read at every build, so editing it needs no restart either; mount its directory, not the single file, so that an editor's replacement is seen.
 

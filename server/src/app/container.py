@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,6 +11,7 @@ from app.core.metrics import (
     CHANNEL_TRACK_AGE,
     CHANNEL_UP,
     ICECAST_UP,
+    PLAYLIST_BUILT,
     SSE_CONNECTIONS,
 )
 from app.infra.avatars import AvatarLibrary
@@ -19,7 +20,7 @@ from app.infra.covers import FileCoverStore, MusicDirectory
 from app.infra.db import Database
 from app.infra.icecast import IcecastStatus, open_icecast
 from app.infra.keycloak import open_keycloak
-from app.infra.playlists import build_playlists
+from app.infra.playlists import Outcome, build_playlists
 from app.infra.repositories import SqlRepositories
 from app.infra.scheduler import Job, Scheduler, utc_now
 from app.infra.signals import on_shutdown_signal
@@ -76,15 +77,21 @@ def jobs(settings: Settings, radio: Radio) -> list[Job]:
     scheduled = [Job("cleanup", cleanup)]
     rules = settings.playlist_rules_file
     if rules is not None:
+        slugs = [channel.slug for channel in radio.channels]
 
         async def playlists() -> None:
-            await asyncio.to_thread(
-                build_playlists,
-                rules,
-                [channel.slug for channel in radio.channels],
-                settings.music_dir,
-                settings.playlists_dir,
-            )
+            outcomes: Mapping[str, Outcome] = dict.fromkeys(slugs, "failed")
+            try:
+                outcomes = await asyncio.to_thread(
+                    build_playlists,
+                    rules,
+                    slugs,
+                    settings.music_dir,
+                    settings.playlists_dir,
+                )
+            finally:
+                for slug in outcomes.keys() & set(slugs):
+                    PLAYLIST_BUILT.labels(channel=slug).set(outcomes[slug] != "failed")
 
         scheduled.append(Job("playlists", playlists))
     return scheduled

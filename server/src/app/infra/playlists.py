@@ -1,10 +1,12 @@
+import errno
 import json
 import os
+import stat
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
-from typing import Final, Literal, final
+from typing import Final, Literal, Never, final
 
 import structlog
 
@@ -16,7 +18,7 @@ RULE_KEYS: Final[frozenset[str]] = frozenset({"include", "exclude", "extensions"
 
 logger = structlog.get_logger()
 
-type Outcome = Literal["written", "unchanged", "empty"]
+type Outcome = Literal["written", "unchanged", "empty", "failed"]
 
 
 @final
@@ -49,7 +51,7 @@ def parse_rule(rule: object) -> PlaylistRule:
     if not include:
         raise ValueError("A rule must include at least one folder")
     limit = rule.get("limit")
-    if limit is not None and (not isinstance(limit, int) or limit < 1):
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or limit < 1):
         raise ValueError("`limit` must be a positive integer")
     extensions = strings(rule, "extensions", DEFAULT_EXTENSIONS)
     return PlaylistRule(
@@ -60,15 +62,12 @@ def parse_rule(rule: object) -> PlaylistRule:
     )
 
 
-def load_rules(path: Path, slugs: Collection[str]) -> Mapping[str, PlaylistRule]:
-    """Read the rules file; every rule must name a known channel."""
+def load_rules(path: Path) -> Mapping[str, object]:
+    """Read the rules file: one rule for each channel slug, not checked yet."""
     document = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(document, Mapping):
         raise ValueError("The rules file must be an object keyed by channel slug")
-    unknown = set(document) - set(slugs)
-    if unknown:
-        raise ValueError(f"Rules for unknown channels: {', '.join(sorted(unknown))}")
-    return {slug: parse_rule(rule) for slug, rule in document.items()}
+    return document
 
 
 def is_writable_name(path: str) -> bool:
@@ -82,26 +81,56 @@ def is_writable_name(path: str) -> bool:
     return True
 
 
+def matches(path: str, patterns: Sequence[str]) -> bool:
+    """Report whether a path matches one of the lower-case shell patterns."""
+    return any(fnmatchcase(path.lower(), pattern) for pattern in patterns)
+
+
+def is_track(file: Path) -> bool:
+    """Report whether a path is a regular file; a broken link is not, other errors are raised."""
+    try:
+        return stat.S_ISREG(file.stat().st_mode)
+    except OSError as exc:
+        if exc.errno in (errno.ENOENT, errno.ELOOP):
+            return False
+        raise
+
+
+def refuse(error: OSError) -> Never:
+    """Stop `os.walk`, which skips unreadable folders by default."""
+    raise error
+
+
 def matching_files(music: Path, rule: PlaylistRule) -> list[Path]:
-    """Find the tracks of a rule; hidden files and links leading outside are left out."""
+    """Find the tracks of a rule; hidden files and links leading outside are left out.
+
+    A folder that is missing or unreadable is an error, so that a lost disk never looks like
+    deleted music.
+    """
     library = MusicDirectory(music)
     excluded = [pattern.lower() for pattern in rule.exclude]
+
+    # A pattern that ends with `*` and matches a folder matches everything below it.
+    closed = [pattern for pattern in excluded if pattern.endswith("*")]
+
     found: set[Path] = set()
     for folder in rule.include:
-        top = music / folder
-        if not top.is_dir():
-            logger.warning("playlist_folder_missing", folder=folder)
-        for directory, subdirectories, names in os.walk(top):
-            subdirectories[:] = [name for name in subdirectories if not name.startswith(".")]
+        for directory, subdirectories, names in os.walk(music / folder, onerror=refuse):
+            parent = Path(directory).relative_to(music)
+            subdirectories[:] = [
+                name
+                for name in subdirectories
+                if not name.startswith(".")
+                and not matches(f"{(parent / name).as_posix()}/", closed)
+            ]
             for name in names:
                 file = Path(directory) / name
-                relative = file.relative_to(music).as_posix().lower()
                 if (
                     name.startswith(".")
                     or file.suffix.lower().lstrip(".") not in rule.extensions
-                    or any(fnmatchcase(relative, pattern) for pattern in excluded)
-                    or not file.is_file()
+                    or matches((parent / name).as_posix(), excluded)
                     or library.resolve(str(file.absolute())) is None
+                    or not is_track(file)
                 ):
                     continue
                 if is_writable_name(str(file)):
@@ -139,11 +168,18 @@ def build_playlists(
     music: Path,
     playlists: Path,
 ) -> Mapping[str, Outcome]:
-    """Rewrite the playlist of every channel that has a rule."""
+    """Rewrite the playlist of every channel that has a rule; a failure keeps the old one."""
     outcomes: dict[str, Outcome] = {}
-    for slug, rule in load_rules(rules_file, slugs).items():
-        tracks = matching_files(music.absolute(), rule)
-        outcomes[slug] = write_playlist(playlists / f"{slug}.m3u8", tracks)
+    for slug, document in load_rules(rules_file).items():
+        try:
+            if slug not in slugs:
+                raise ValueError("The channel list has no such channel")
+            tracks = matching_files(music.absolute(), parse_rule(document))
+            outcomes[slug] = write_playlist(playlists / f"{slug}.m3u8", tracks)
+        except (OSError, ValueError) as exc:
+            outcomes[slug] = "failed"
+            logger.error("playlist_failed", channel=slug, reason=str(exc))
+            continue
         log = logger.warning if outcomes[slug] == "empty" else logger.info
         log("playlist_built", channel=slug, result=outcomes[slug], tracks=len(tracks))
     return outcomes

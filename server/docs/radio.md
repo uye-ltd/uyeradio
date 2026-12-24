@@ -20,11 +20,13 @@ The container runs as uid 10001. Accounts, their avatars, saved tracks and plays
 | Key | Meaning | Default |
 | --- | --- | --- |
 | `include` | Folders relative to the music directory, searched recursively | required |
-| `exclude` | Shell patterns (`*` also matches `/`) for paths relative to the music directory, ignoring case | none |
+| `exclude` | Shell patterns (`*` also matches `/`) for paths relative to the music directory, ignoring case; a folder is not read when a pattern ending in `*` matches it | none |
 | `extensions` | File extensions to take | `flac`, `m4a`, `mp3`, `ogg`, `opus` |
 | `limit` | Keep only this many of the most recently modified tracks | no limit |
 
-A channel with a rule has its playlist rewritten entirely; a channel without one is never touched. A playlist is replaced only when its set of tracks changes, and never by an empty one. Hidden files, links that lead outside the music directory, and names that do not fit on a UTF-8 line are skipped.
+A channel with a rule has its playlist rewritten entirely; a channel without one is never touched. A playlist is replaced only when its set of tracks changes, and never by an empty one. Hidden files, links that lead outside the music directory, broken links, and names that do not fit on a UTF-8 line are skipped.
+
+A channel fails, and keeps the playlist it has, when its rule is invalid, when an include folder or a folder below it is missing or unreadable, or when the playlist cannot be written; the other channels are still built. A rule for an unknown channel fails too. The log then has `playlist_failed` with the reason, `app_channel_playlist_built` is 0, and the command below ends with a non-zero status. An include folder that exists but is empty, like the mount point of a missing disk, only has no tracks: name a folder below the mount point.
 
 The jobs run at startup and every day at `UYERADIO_SCHEDULE__DAILY_AT` (UTC). To rebuild at once:
 

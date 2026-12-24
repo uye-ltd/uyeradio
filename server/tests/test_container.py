@@ -1,8 +1,10 @@
 import asyncio
+import contextlib
 import json
 from pathlib import Path
 
 import pytest
+from prometheus_client import REGISTRY
 
 from app.config import ScheduleSettings, Settings
 from app.container import jobs, open_container
@@ -25,6 +27,31 @@ async def test_the_daily_jobs_build_playlists_and_clean_up(
     assert [job.name for job in scheduled] == ["cleanup", "playlists"]
     assert (tmp_path / "playlists" / "yurets.m3u8").read_text().endswith("/music/a.mp3\n")
     assert not orphan.exists()
+
+
+@pytest.mark.parametrize(
+    ("rules", "built"),
+    [
+        ({"yurets": {"include": ["."]}, "traumprinz": {"include": ["gone"]}}, (0, 1)),
+        ([], (0, 0)),
+    ],
+)
+async def test_failed_playlists_are_a_metric(
+    settings: Settings, tmp_path: Path, rules: object, built: tuple[int, int]
+) -> None:
+    file = tmp_path / "rules.json"
+    file.write_text(json.dumps(rules))
+    config = radio_settings(settings, tmp_path, playlist_rules_file=file)
+
+    async with open_container(config) as container:
+        with contextlib.suppress(ValueError):
+            await jobs(config, container.radio)[1].run()
+
+    values = [
+        REGISTRY.get_sample_value("app_channel_playlist_built", {"channel": slug})
+        for slug in ("traumprinz", "yurets")
+    ]
+    assert tuple(values) == built
 
 
 async def test_the_scheduler_runs_with_the_application(settings: Settings, tmp_path: Path) -> None:

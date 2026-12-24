@@ -1,10 +1,17 @@
 import json
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from app.infra.playlists import PlaylistRule, build_playlists, load_rules, matching_files
+from app.infra.playlists import (
+    PlaylistRule,
+    build_playlists,
+    load_rules,
+    matching_files,
+    parse_rule,
+)
 
 SLUGS = ("one", "two")
 
@@ -27,9 +34,12 @@ def rules_file(tmp_path: Path, document: object) -> Path:
 def test_a_rule_picks_tracks(music: Path, tmp_path: Path) -> None:
     (tmp_path / "outside.mp3").write_bytes(b"x")
     (music / "a" / "escape.mp3").symlink_to(tmp_path / "outside.mp3")
+    (music / "a" / "broken.mp3").symlink_to(music / "gone.mp3")
+    (music / "a" / "loop.mp3").symlink_to(music / "a" / "loop.mp3")
+    (music / "a" / "folder.mp3").mkdir()
     (music / "a" / "bad\nname.mp3").write_bytes(b"x")
 
-    found = matching_files(music, PlaylistRule(include=("a", "missing")))
+    found = matching_files(music, PlaylistRule(include=("a",)))
 
     assert [f.relative_to(music).as_posix() for f in found] == ["a/1.mp3", "a/sub/2.FLAC"]
 
@@ -48,8 +58,8 @@ def test_exclude_extensions_and_limit(music: Path) -> None:
 
 
 def test_names_that_are_not_utf8_are_skipped(music: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("os.walk", lambda top: [(str(top), [], ["\udcff.mp3"])])
-    monkeypatch.setattr(Path, "is_file", lambda _: True)
+    monkeypatch.setattr("os.walk", lambda top, **_: [(str(top), [], ["\udcff.mp3"])])
+    monkeypatch.setattr("app.infra.playlists.is_track", lambda _: True)
 
     assert matching_files(music, PlaylistRule(include=("a",))) == []
 
@@ -78,33 +88,88 @@ def test_playlists_are_rewritten_only_when_the_set_changes(music: Path, tmp_path
 
 
 def test_an_empty_result_keeps_the_playlist(music: Path, tmp_path: Path) -> None:
-    rules = rules_file(tmp_path, {"one": {"include": ["gone"]}})
+    (music / "empty").mkdir()
+    rules = rules_file(tmp_path, {"one": {"include": ["empty"]}})
     (tmp_path / "one.m3u8").write_text("/music/a.mp3\n")
 
     assert build_playlists(rules, SLUGS, music, tmp_path) == {"one": "empty"}
     assert (tmp_path / "one.m3u8").read_text() == "/music/a.mp3\n"
 
 
+@pytest.fixture
+def lost(music: Path, request: pytest.FixtureRequest) -> Iterator[None]:
+    """Take folder `b`, or a part of it, away as a failing disk does."""
+    folder = music / "b"
+    if request.param == "missing":
+        folder.rename(music / "elsewhere")
+        yield
+        return
+    if request.param == "subfolder":
+        folder = folder / "sub"
+        folder.mkdir()
+
+    # Readable but not searchable: the names are listed and the files cannot be examined.
+    folder.chmod(0o400 if request.param == "files" else 0)
+    yield
+    folder.chmod(0o755)
+
+
+@pytest.mark.parametrize("lost", ["missing", "folder", "subfolder", "files"], indirect=True)
+@pytest.mark.usefixtures("lost")
+def test_a_lost_folder_keeps_the_playlist_and_the_others_are_built(
+    music: Path, tmp_path: Path
+) -> None:
+    rules = rules_file(tmp_path, {"one": {"include": ["a", "b"]}, "two": {"include": ["a"]}})
+    (tmp_path / "one.m3u8").write_text("/music/a.mp3\n/music/b.mp3\n")
+
+    outcomes = build_playlists(rules, SLUGS, music, tmp_path)
+
+    assert outcomes == {"one": "failed", "two": "written"}
+    assert (tmp_path / "one.m3u8").read_text() == "/music/a.mp3\n/music/b.mp3\n"
+
+
+def test_an_excluded_folder_is_not_read(music: Path) -> None:
+    closed = music / "a" / "Lost+Found"
+    closed.mkdir(mode=0)
+
+    found = matching_files(music, PlaylistRule(include=("a",), exclude=("a/lost+found/*",)))
+
+    closed.chmod(0o755)
+    assert [f.name for f in found] == ["1.mp3", "2.FLAC"]
+
+
 @pytest.mark.parametrize(
-    "document",
+    "rule",
     [
         [],
-        {"three": {"include": ["a"]}},
-        {"one": []},
-        {"one": {"include": ["a"], "other": 1}},
-        {"one": {}},
-        {"one": {"include": "a"}},
-        {"one": {"include": ["/a"]}},
-        {"one": {"include": ["a/../.."]}},
-        {"one": {"include": ["a"], "limit": 0}},
+        {"include": ["a"], "other": 1},
+        {},
+        {"include": "a"},
+        {"include": ["/a"]},
+        {"include": ["a/../.."]},
+        {"include": ["a"], "limit": 0},
+        {"include": ["a"], "limit": True},
     ],
 )
-def test_broken_rules_are_refused(tmp_path: Path, document: object) -> None:
-    with pytest.raises(ValueError):  # noqa: PT011 - many messages, one kind of refusal
-        load_rules(rules_file(tmp_path, document), SLUGS)
+def test_a_broken_rule_stops_only_its_channel(music: Path, tmp_path: Path, rule: object) -> None:
+    rules = rules_file(
+        tmp_path, {"one": rule, "three": {"include": ["a"]}, "two": {"include": ["a"]}}
+    )
+
+    outcomes = build_playlists(rules, SLUGS, music, tmp_path / "playlists")
+
+    assert outcomes == {"one": "failed", "three": "failed", "two": "written"}
+    assert [f.name for f in (tmp_path / "playlists").iterdir()] == ["two.m3u8"]
+
+
+def test_a_rules_file_of_another_shape_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="keyed by channel slug"):
+        load_rules(rules_file(tmp_path, []))
 
 
 def test_the_example_rules_are_valid() -> None:
     example = Path(__file__).parents[2] / "playlist-rules.example.json"
+    rules = load_rules(example)
 
-    assert set(load_rules(example, ("traumprinz", "yurets"))) == {"traumprinz", "yurets"}
+    assert set(rules) == {"traumprinz", "yurets"}
+    assert all(parse_rule(rule).include for rule in rules.values())
