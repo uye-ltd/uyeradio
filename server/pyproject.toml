@@ -407,8 +407,10 @@ openapi = "python -m app.openapi ../client/openapi/openapi.json"
 quick = ["lint", "lint-imports", "typecheck"]
 check = ["fmt-check", "lint", "lint-imports", "typecheck", "test"]
 
+# CVE-2026-137940: a crash in Pillow's ImageMath, which this server never imports. No release fixes it yet;
+# remove the exception when one does.
 [tool.poe.tasks.audit]
 shell = """
 uv export --quiet --format requirements-txt --all-groups --locked --no-emit-project --no-hashes --output-file requirements-audit.txt
-uv run --locked --with pip-audit pip-audit --requirement requirements-audit.txt --no-deps
+uv run --locked --with pip-audit pip-audit --requirement requirements-audit.txt --no-deps --ignore-vuln CVE-2026-137940
 """
