@@ -25,7 +25,7 @@ A push to `main` runs the checks, then builds and signs four images: `ghcr.io/uy
 
 | Service | Image user | Port | Volumes | Networks |
 | --- | --- | --- | --- | --- |
-| `uyeradio-server` | 10001 | 8020 | music (ro), playlists (rw), data at `/data`, channel list and rules (ro) | radio, `postgres-net`, `auth-net`, `gate-net`, metrics |
+| `uyeradio-server` | 10001 | 8020 | music (ro), playlists (rw), data at `/data`, channel list and rules (ro) | radio, `postgres-net`, `auth-net`, `gate-net`, `telemetry-net` |
 | `uyeradio-client` | root, drops to `nginx` | 80, published on loopback | none | radio, a non-internal network for the port |
 | `uyeradio-icecast` | 10001 | 8000 | none | radio |
 | `uyeradio-liquidsoap` | 10001 | none | music (ro), playlists (ro), channel list (ro) | radio |
@@ -40,26 +40,26 @@ All run with a read-only root filesystem, a tmpfs on `/tmp`, `cap_drop: [ALL]` a
 | data | `/data` | `covers/` and the avatar library |
 | music | `/music` | The music, at the same path in both containers, readable by uid 10001 |
 | channel list | `/etc/uyeradio/channels.json` | A copy of [channels/channels.json](../channels/channels.json); the images do not contain it, so a change of the list has to reach infra-ansible too |
-| rules | a directory, for example `/etc/uyeradio/rules` | `playlist-rules.json`, see [Connect the music](#connect-the-music) |
+| rules | the directory `/etc/uyeradio/rules` | `playlist-rules.json`, written by infra-ansible, see [Connect the music](#connect-the-music) |
 
 Named volumes get the right owner from the images when they are empty.
 
 ## Settings
 
-Secrets are marked; [README "Credentials"](../README.md#credentials) explains how to get them. All server settings are listed in [server/.env.example](../server/.env.example).
+Secrets are marked; [README "Credentials"](../README.md#credentials) explains them. In production infra-ansible generates them on the server; no value is supplied by hand. All server settings are listed in [server/.env.example](../server/.env.example).
 
 | Container | Variable | Value |
 | --- | --- | --- |
 | server | `UYERADIO_ENVIRONMENT` | `production` |
-| | `UYERADIO_DATABASE__URL` | secret, role `uyeradio_app` at `postgres:5432/uyeradio`, `postgresql+asyncpg://` |
-| | `UYERADIO_DATABASE__MIGRATION_URL` | secret, role `uyeradio_owner`, `postgresql+psycopg://`; migrations run at start |
+| | `UYERADIO_DATABASE__URL` | secret, role `uyeradio_app` at `pgbouncer:6432/uyeradio`, `postgresql+asyncpg://` |
+| | `UYERADIO_DATABASE__MIGRATION_URL` | secret, role `uyeradio_owner` at `postgres:5432/uyeradio`, `postgresql+psycopg://`; migrations run at start, past PgBouncer |
 | | `UYERADIO_STREAM_SECRET` | secret, the same as liquidsoap's |
 | | `UYERADIO_ALLOWED_HOSTS` | `["radio.uye.rocks","uyeradio-server"]`: uye-gate sends the public name, liquidsoap the service name |
 | | `UYERADIO_KEYCLOAK__ISSUER` | `https://auth.uye.rocks/realms/uye` |
 | | `UYERADIO_KEYCLOAK__INTERNAL_URL` | `http://keycloak:8080/realms/uye` |
 | | `UYERADIO_ICECAST_STATUS_URL` | `http://uyeradio-icecast:8000/status-json.xsl` |
 | | `UYERADIO_PLAYLIST_RULES_FILE` | `/etc/uyeradio/rules/playlist-rules.json` |
-| | `UYERADIO_OTLP_ENDPOINT` | optional trace endpoint |
+| | `UYERADIO_OTLP_ENDPOINT` | `http://alloy-gateway:4318/v1/traces`, the full path |
 | client | `API_UPSTREAM` | `http://uyeradio-server:8020` |
 | | `ICECAST_UPSTREAM` | `http://uyeradio-icecast:8000` |
 | icecast | `UYERADIO_ICECAST_SOURCE_PASSWORD` | secret |
@@ -73,6 +73,8 @@ Secrets are marked; [README "Credentials"](../README.md#credentials) explains ho
 | | `APP_SITES__UYERADIO__CLIENT_ID` | `uyeradio` |
 | | `APP_SITES__UYERADIO__CLIENT_SECRET` | secret, equals `UYERADIO_CLIENT_SECRET` of infra-keycloak |
 | | `APP_SITES__UYERADIO__MAX_BODY_BYTES` | `8388608` |
+
+PgBouncer pools by transaction. The driver's prepared statements work there because it runs with `max_prepared_statements` above 0; the server keeps no other session state.
 
 Set the uye-gate variables of the site together: an incomplete site stops uye-gate for every site.
 
@@ -88,59 +90,54 @@ Set the uye-gate variables of the site together: an incomplete site stops uye-ga
 
 Keep the original `Host` and overwrite the `X-Forwarded-*` headers. Do not route `/internal/`, `/metrics`, `/live` or `/ready` to uye-gate or to the server; the client answers 404 for them.
 
-Serve HTTP/2: each tab holds two long connections, the stream and the events, and over HTTP/1.1 a browser opens only six per host.
-
 The client image sends the Content Security Policy and the other security headers ([client/nginx](../client/nginx/security-headers.conf.template)). The edge adds HSTS and `X-Request-ID` and no CSP of its own: two policies would both apply.
 
-Prometheus scrapes `http://uyeradio-server:8020/metrics` on the internal network.
+`/metrics` is scraped over `telemetry-net`: Alloy finds the server by its labels `uye.telemetry.scrape`, `uye.telemetry.port` (`8020`) and `uye.telemetry.job` and calls it by container IP, so this path alone answers under any host name.
 
 ## Merge order
 
-The site opens only after registration is open: its `sign_up` button is always visible and leads to an error page of Keycloak until then. Step 7 therefore comes last, and nothing links to `radio.uye.rocks` before it.
+The site opens only after registration is open: its `sign_up` button is always visible. Nothing links to `radio.uye.rocks` before the last step.
 
-| Step | Repository and branch | Status |
-| --- | --- | --- |
-| 1 | infra-postgres `feat/uyeradio-tenant`: database `uyeradio`, roles `uyeradio_owner` and `uyeradio_app` | not written yet |
-| 2 | infra-keycloak `feat/uyeradio-client`: client `uyeradio`, its theme and the name | not merged |
-| 3 | uye-gate `feat/register`: `GET /auth/register` | not merged |
-| 4 | uyeradio `main`: the first push builds the images | not pushed |
-| 5 | infra-ansible `feat/uyeradio`: manifests, networks, volumes, secrets, the site in uye-gate | not written yet |
-| 6 | infra-keycloak `feat/open-registration` | not merged, see [Open registration](#open-registration) |
-| 7 | infra-edge `feat/uyeradio-site`: `radio.uye.rocks` | not written yet |
+| Step | Repository and branch | What to do | Status |
+| --- | --- | --- | --- |
+| 1 | infra-postgres `feat/uyeradio-tenant` | Merge, then run `postgres.yml` of infra-ansible: database `uyeradio`, roles `uyeradio_owner` and `uyeradio_app` | not merged |
+| 2 | infra-keycloak `feat/uyeradio-client` | Merge: the client `uyeradio`, its theme and the name. The client stays disabled until step 5 | not merged |
+| 3 | uye-gate `feat/register` | Merge: `GET /auth/register` | not merged |
+| 4 | uyeradio `main` | Push, wait for CI, make the four packages public | not pushed |
+| 5 | infra-ansible `feat/uyeradio` | Merge, then run `edge-prepare.yml` and `uyeradio.yml`. Never earlier: its role playbooks stop while `origin/main` of uyeradio has no channel list | not merged |
+| 6 | none | [Import the avatars](#avatar-library) | |
+| 7 | infra-edge and DNS of `auth` and `lexikon` | Make the login public, see [Public login](#public-login) | not public |
+| 8 | infra-keycloak `feat/open-registration` | Merge once its conditions are met, see [Open registration](#open-registration) | not merged |
+| 9 | infra-edge `feat/uyeradio-site` | Create the DNS record of `radio.uye.rocks`, then merge. This opens the site | not merged |
 
-## First deploy
+After step 5, `http://127.0.0.1:8022/api/v1/public/channels` on the server lists two channels. After step 9, check from a mobile network: both channels play (the fallback chord until the music is connected), registration and sign in work, `/internal/tracks`, `/ready` and `/stream/status-json.xsl` answer 404.
 
-1. Merge and release infra-postgres; run its playbook so the database and roles exist.
-2. Generate the secrets ([README "Credentials"](../README.md#credentials)).
-3. Merge infra-keycloak and give its config job `UYERADIO_CLIENT_SECRET`; without it the client stays disabled.
-4. Merge uye-gate and release it.
-5. Push uyeradio `main` and wait for the four images.
-6. Merge infra-ansible and run its playbook. It puts the channel list and a rules file containing `{}` on the host.
-7. [Import the avatars](#avatar-library).
-8. [Open registration](#open-registration).
-9. Point the DNS of `radio.uye.rocks` at the server, then merge infra-edge. This opens the site.
-10. Check: both channels play (the fallback chord until the music is connected), `https://radio.uye.rocks/api/v1/public/channels` lists two channels, registration and sign in work, `/internal/tracks`, `/ready` and `/stream/status-json.xsl` answer 404.
+Outside infra-ansible, generate the secrets by hand ([README "Credentials"](../README.md#credentials)).
+
+### Public login
+
+Visitors log in and register at `auth.uye.rocks`, and the registration form links to `https://lexikon.uye.rocks/privacy`. Both hosts are private today: infra-edge allows only LAN and WireGuard (`auth-public-access.conf`, `lexikon-public-access.conf`), and neither has a public DNS record. Steps 6 to 10 of [infra-keycloak, "Stage 4E"](https://github.com/uye-ltd/infra-keycloak/blob/main/docs/rollout.md#stage-4e-opening-auth-and-lexikon-to-the-internet) open them, in the order given there; its steps 9 to 11 need the owner's explicit consent.
+
+Opening `radio.uye.rocks` earlier gives public listening, but `sign_in` and `sign_up` do not work outside LAN and WireGuard.
 
 ## Connect the music
 
 Not connected yet. Until then both channels play the fallback chord, `current` is null and nothing else is affected.
 
-1. **Mount the music.** The host directories (`/data/russian_ark`, `/data/terra_incognita`) go read-only under `/music/`, the same way into `uyeradio-server` and `uyeradio-liquidsoap`, for example `/data/russian_ark:/music/russian_ark:ro`. uid 10001 must be able to read them. Changing mounts recreates both containers.
-2. **Fill the rules file.** Which folders feed which channel is still to be decided. The keys are channel slugs; [server/docs/radio.md](../server/docs/radio.md#playlist-rules) describes them and [server/playlist-rules.example.json](../server/playlist-rules.example.json) is an example. `include` is relative to `/music`.
+1. **Mount the music.** The host directories (`/data/russian_ark`, `/data/terra_incognita`) go read-only under `/music/`, the same way into `uyeradio-server` and `uyeradio-liquidsoap`, for example `/data/russian_ark` as `/music/russian_ark`. List them in `uye_deploy_uyeradio_music_paths` in the `host_vars` of infra-ansible. uid 10001 must be able to read them. Changing mounts recreates both containers.
+2. **Write the rules** in `uye_deploy_uyeradio_playlist_rules`, in the same `host_vars`. infra-ansible writes the rules file from it and overwrites an edit made on the server. Which folders feed which channel is still to be decided. The keys are channel slugs; [server/docs/radio.md](../server/docs/radio.md#playlist-rules) describes them and [server/playlist-rules.example.json](../server/playlist-rules.example.json) is an example. `include` is relative to `/music`.
 
-   ```json
-   {"traumprinz": {"include": ["<folder>/<subfolder>"], "exclude": ["*/samples/*"]}}
+   ```yaml
+   uye_deploy_uyeradio_playlist_rules:
+     traumprinz:
+       include: ["<folder>/<subfolder>"]
+       exclude: ["*/samples/*"]
    ```
 
-3. **Build the playlists** (the server also does it at start and daily):
-
-   ```bash
-   docker compose exec uyeradio-server python -m app.tools.build_playlists
-   ```
-
+3. **Run `uyeradio.yml`.** It installs the mounts and the rules and builds the playlists; the server also builds them at start and daily. By hand, in the server container: `python -m app.tools.build_playlists`.
 4. **Check.** The command logs `playlist_built` with `result` (`written`, `unchanged` or `empty`) and the number of tracks for each channel. `empty` means no file matched. `playlist_failed` gives the reason, such as a wrong `include`; the channel then keeps its playlist and the command fails. Within seconds `/api/v1/public/channels` shows `current` for the channel.
 
-No release and no restart of Liquidsoap is needed when a playlist appears or changes: it checks the files every 5 seconds. A rules file is read at every build, so editing it needs no restart either; mount its directory, not the single file, so that an editor's replacement is seen.
+No release and no restart of Liquidsoap is needed when a playlist appears or changes: it checks the files every 5 seconds. The rules file is read at every build, so new rules need no restart either; its directory is mounted, not the single file, so that a replaced file is seen.
 
 ### Playlist rules
 
@@ -148,21 +145,16 @@ A channel with a rule has its playlist rewritten entirely; a channel without one
 
 ## Avatar library
 
-The 999 pictures stay outside Git. Copy them to the host and import them into the data volume; running it again changes nothing.
-
-```bash
-docker compose run --rm --volume /path/to/avatars:/import:ro uyeradio-server \
-  python -m app.tools.import_avatars /import
-```
+The 999 pictures stay outside Git. Copy them to a directory on the server that uid 10001 can read and run `python -m app.tools.import_avatars /import` once in the server image, with that directory at `/import` and the data volume at `/data`; the full command is in the README of infra-ansible, "uyeradio". Running it again changes nothing.
 
 New accounts get three random pictures; with an empty library they show a grey square.
 
 ## Open registration
 
-Registration opens before the site does ([Merge order](#merge-order)). Before merging infra-keycloak `feat/open-registration`, which opens the whole realm `uye` and not only the radio:
+`sign_up` ends at an error page of Keycloak until registration is open, so it opens before the site does ([Merge order](#merge-order)). Before merging infra-keycloak `feat/open-registration`, which opens the whole realm `uye` and not only the radio:
 
 1. Create the Turnstile keys ([README "Credentials"](../README.md#turnstile)) and give the config job both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. The job refuses to open registration without them.
-2. Publish the privacy page `https://lexikon.uye.rocks/privacy`, which the registration form links to.
+2. Make the login and the privacy page public ([Public login](#public-login)).
 
 Accounts of uyepress and Lexikon work and are asked for a name at their first login.
 

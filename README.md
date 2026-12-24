@@ -96,12 +96,14 @@ Playlists, avatars and directories are described in [server/docs/radio.md](serve
 
 ## Credentials
 
+In production infra-ansible generates these values on the server, except the Turnstile keys; the steps below are for other installs.
+
 ### Postgres
 
 `UYERADIO_DATABASE__URL` (app role) and `UYERADIO_DATABASE__MIGRATION_URL` (owner role) carry passwords.
 
 1. Local development: `docker compose up -d postgres` creates both roles with the passwords in `server/.env.example`. To change them, set `UYERADIO_POSTGRES_PASSWORD`, `UYERADIO_OWNER_PASSWORD`, and `UYERADIO_APP_PASSWORD` before the first start, while the volume is empty.
-2. Production: generate a password for each role with `openssl rand -hex 32`, create the roles and the `uyeradio` database as [scripts/postgres/init-tenant.sh](scripts/postgres/init-tenant.sh) does, and put both DSNs in the server's secret environment. Never commit them.
+2. Other installs: generate a password for each role with `openssl rand -hex 32`, create the roles and the `uyeradio` database as [scripts/postgres/init-tenant.sh](scripts/postgres/init-tenant.sh) does, and put both DSNs in the server's secret environment. Never commit them.
 
 ### Stream secret
 
