@@ -20,6 +20,8 @@ COPY . .
 RUN pnpm build && pnpm config:keys
 
 FROM nginx:1.30.9-alpine@sha256:f4d899d80aace5e118306956588eb256be0a1bcac97058d98e4788cd1c9082d5
+# Apply Alpine security fixes that the pinned base image does not include yet.
+RUN apk upgrade --no-cache
 # NGINX_RESOLVER is Docker's embedded DNS; override it outside Docker.
 ENV API_UPSTREAM=http://server:8020 ICECAST_UPSTREAM=http://icecast:8000 NGINX_RESOLVER=127.0.0.11
 COPY --from=build /app/dist /usr/share/nginx/html
