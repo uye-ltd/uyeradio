@@ -116,6 +116,8 @@ disallow_any_unimported = true
 warn_unused_ignores = true
 enable_error_code = ["explicit-override"]
 plugins = ["pydantic.mypy"]
+# mutagen declares itself typed but leaves parts of its API unannotated.
+untyped_calls_exclude = ["mutagen"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -269,28 +271,28 @@ forbidden_modules = ["app.api", "app.services", "app.infra"]
 name = "Application layers"
 type = "layers"
 containers = ["app"]
-layers = ["openapi", "main", "api", "container", "infra", "services | core | config"]
+layers = ["openapi | tools", "main", "api", "container", "infra", "services | core | config"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "Service modules layers"
 type = "layers"
 containers = ["app.services"]
-layers = ["unit_of_work | errors"]
+layers = ["accounts", "identity | radio", "channels | events | unit_of_work | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "API modules layers"
 type = "layers"
 containers = ["app.api"]
-layers = ["v1 | health", "dependencies | errors"]
+layers = ["dev_auth | health | internal | v1", "dependencies | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "API dependency providers layers"
 type = "layers"
 containers = ["app.api.dependencies"]
-layers = ["config | database", "container"]
+layers = ["accounts | config | database | radio", "container"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -304,7 +306,19 @@ exhaustive = true
 name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
-layers = ["db | models"]
+layers = [
+    "channels | icecast | keycloak | playlists | scheduler | signals",
+    "avatars | covers | repositories",
+    "db | images",
+    "models",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Command-line tools are independent"
+type = "layers"
+containers = ["app.tools"]
+layers = ["build_playlists | import_avatars"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

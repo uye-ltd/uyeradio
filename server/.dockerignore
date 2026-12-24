@@ -13,6 +13,8 @@ build
 __pycache__
 *.py[cod]
 tests
+data
+playlist-rules*.json
 docs
 Dockerfile
 .dockerignore

@@ -114,3 +114,17 @@ def test_no_app_variables_leak_into_tests() -> None:
 
 def test_every_setting_has_a_description() -> None:
     assert [name for name, field in env_fields() if not field.description] == []
+
+
+def test_the_demo_user_is_refused_in_production() -> None:
+    assert Settings().dev_user is None
+    assert Settings(dev_user="demo").dev_user == "demo"
+
+    with pytest.raises(ValueError, match="UYERADIO_DEV_USER"):
+        Settings(environment="production", dev_user="demo")
+
+
+def test_secrets_stay_out_of_reprs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("UYERADIO_STREAM_SECRET", "hunter2")
+
+    assert "hunter2" not in repr(load_settings())

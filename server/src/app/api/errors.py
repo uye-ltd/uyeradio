@@ -9,7 +9,16 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
 from app.core.problems import PROBLEM_MEDIA_TYPE, Problem, problem_response
-from app.services.errors import ConflictError, NotFoundError, ServiceError
+from app.services.errors import (
+    ConflictError,
+    ForbiddenError,
+    InvalidInputError,
+    NotFoundError,
+    ServiceError,
+    TooLargeError,
+    UnauthorizedError,
+    UnavailableError,
+)
 
 
 def problem_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
@@ -49,8 +58,13 @@ async def validation_error(request: Request, exc: Exception) -> Response:
 
 
 ERROR_STATUS: Final[Mapping[type[ServiceError], int]] = {
+    UnauthorizedError: 401,
+    ForbiddenError: 403,
     NotFoundError: 404,
     ConflictError: 409,
+    TooLargeError: 413,
+    InvalidInputError: 422,
+    UnavailableError: 503,
 }
 
 
@@ -66,7 +80,14 @@ async def service_error(request: Request, exc: Exception) -> Response:
     """Render a service error as a problem response."""
     if not isinstance(exc, ServiceError):
         raise TypeError("Expected ServiceError")
-    return problem_response(status_for_error(exc), detail=str(exc), instance=request.url.path)
+    status = status_for_error(exc)
+    return problem_response(
+        status,
+        detail=str(exc),
+        code=exc.code,
+        instance=request.url.path,
+        headers={"WWW-Authenticate": "Bearer"} if status == HTTPStatus.UNAUTHORIZED else None,
+    )
 
 
 def register_error_handlers(application: FastAPI) -> None:

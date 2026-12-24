@@ -1,7 +1,9 @@
 from collections.abc import Iterator
-from typing import Literal
+from datetime import time
+from pathlib import Path
+from typing import Final, Literal, Self
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -28,6 +30,44 @@ class DatabaseSettings(BaseModel):
         default=5,
         ge=0,
         description="Extra connections opened above pool_size under load",
+    )
+
+
+REALM_URL_PATTERN: Final[str] = r"^https?://[^\s?#]+[^\s?#/]$"
+USERNAME_PATTERN: Final[str] = r"^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$"
+
+
+class KeycloakSettings(BaseModel):
+    """Keycloak realm whose access tokens open the private API."""
+
+    issuer: str = Field(
+        pattern=REALM_URL_PATTERN,
+        description="Public URL of the realm, equal to the `iss` claim",
+    )
+    internal_url: str = Field(
+        pattern=REALM_URL_PATTERN,
+        description="URL of the realm on the container network, for the signing keys",
+    )
+    audience: str = Field(
+        default="uyeradio-api",
+        min_length=1,
+        description="Required member of the `aud` claim",
+    )
+    client_id: str = Field(
+        default="uyeradio",
+        min_length=1,
+        description="Client that must have obtained the token (`azp`)",
+    )
+    timeout: float = Field(default=3.0, gt=0, description="Seconds to fetch the signing keys")
+
+
+class ScheduleSettings(BaseModel):
+    """Daily background jobs: playlist rebuild and cleanup."""
+
+    enabled: bool = Field(default=True, description="Run the background jobs")
+    daily_at: time = Field(
+        default=time(4, 0),
+        description="UTC time of the daily run; the jobs also run at startup",
     )
 
 
@@ -82,6 +122,60 @@ class Settings(BaseSettings):
         default_factory=DatabaseSettings,
         description="Postgres database",
     )
+    stream_secret: SecretStr | None = Field(
+        default=None,
+        min_length=1,
+        description="Shared secret of the track webhook; every report is refused when unset",
+    )
+    music_dir: Path = Field(
+        default=Path("/music"),
+        description="Music directory, at the same path as in liquidsoap",
+    )
+    playlists_dir: Path = Field(
+        default=Path("/playlists"),
+        description="Directory of the generated <slug>.m3u8 playlists",
+    )
+    data_dir: Path = Field(
+        default=Path("data"),
+        description="Writable directory of covers and the avatar library",
+    )
+    channels_file: Path = Field(
+        default=Path("../channels/channels.json"),
+        description="Channel list; required in production",
+    )
+    playlist_rules_file: Path | None = Field(
+        default=None,
+        description="Rules of the playlist generator; no playlist is generated when unset",
+    )
+    icecast_status_url: str | None = Field(
+        default=None,
+        description="Icecast status-json.xsl URL for listener metrics; off when unset",
+    )
+    keycloak: KeycloakSettings | None = Field(
+        default=None,
+        description="Keycloak realm; without it no access token is accepted",
+    )
+    schedule: ScheduleSettings = Field(
+        default_factory=ScheduleSettings,
+        description="Background jobs",
+    )
+    play_retention_days: int = Field(
+        default=30,
+        ge=1,
+        description="Days a reported track stays available for saving",
+    )
+    dev_user: str | None = Field(
+        default=None,
+        pattern=USERNAME_PATTERN,
+        description="Demo user of local /auth/ routes; refused in production",
+    )
+
+    @model_validator(mode="after")
+    def refuse_dev_user_in_production(self) -> Self:
+        """Never serve the passwordless demo login to the public."""
+        if self.environment == "production" and self.dev_user is not None:
+            raise ValueError("UYERADIO_DEV_USER must not be set in production")
+        return self
 
     @property
     def resolved_log_format(self) -> Literal["json", "console"]:

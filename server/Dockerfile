@@ -17,11 +17,14 @@ RUN apt-get update \
     && apt-get upgrade --yes --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip uninstall --yes --root-user-action=ignore pip \
-    && useradd --system --uid 10001 --user-group --no-create-home uyeradio
+    && useradd --system --uid 10001 --user-group --no-create-home uyeradio \
+    && install --directory --owner=uyeradio --group=uyeradio /data
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UYERADIO_CHANNELS_FILE=/etc/uyeradio/channels.json \
+    UYERADIO_DATA_DIR=/data
 USER uyeradio
 WORKDIR /app
 EXPOSE 8020

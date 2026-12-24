@@ -1,10 +1,31 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import final
 
 from app.config import Settings
+from app.core.metrics import (
+    CHANNEL_LISTENERS,
+    CHANNEL_TRACK_AGE,
+    CHANNEL_UP,
+    ICECAST_UP,
+    SSE_CONNECTIONS,
+)
+from app.infra.avatars import AvatarLibrary
+from app.infra.channels import load_channels
+from app.infra.covers import FileCoverStore, MusicDirectory
 from app.infra.db import Database
+from app.infra.icecast import IcecastStatus, open_icecast
+from app.infra.keycloak import open_keycloak
+from app.infra.playlists import build_playlists
+from app.infra.repositories import SqlRepositories
+from app.infra.scheduler import Job, Scheduler, utc_now
+from app.infra.signals import on_shutdown_signal
+from app.services.accounts import Accounts
+from app.services.identity import IdentityVerifier
+from app.services.radio import Radio
 
 
 @final
@@ -14,14 +35,103 @@ class AppContainer:
 
     settings: Settings
     database: Database
+    radio: Radio
+    accounts: Accounts
+    covers: FileCoverStore
+
+    # None without Keycloak: no access token is accepted.
+    identities: IdentityVerifier | None
+
+    # None when the status URL is unset.
+    icecast: IcecastStatus | None
+
+
+async def refresh_metrics(container: AppContainer) -> None:
+    """Bring the gauges up to date before a scrape."""
+    radio = container.radio
+    SSE_CONNECTIONS.set(radio.listeners)
+
+    if container.icecast is not None:
+        mounts = await container.icecast.mounts()
+        ICECAST_UP.set(mounts is not None)
+        for channel in radio.channels:
+            CHANNEL_UP.labels(channel=channel.slug).set(channel.slug in (mounts or {}))
+            CHANNEL_LISTENERS.labels(channel=channel.slug).set((mounts or {}).get(channel.slug, 0))
+
+    if await container.database.check():
+        now = datetime.now(UTC)
+        for state in await radio.states():
+            if state.plays:
+                age = (now - state.plays[0].started_at).total_seconds()
+                CHANNEL_TRACK_AGE.labels(channel=state.channel.slug).set(age)
+
+
+def jobs(settings: Settings, radio: Radio) -> list[Job]:
+    """Return the jobs of the daily run."""
+    retention = timedelta(days=settings.play_retention_days)
+
+    async def cleanup() -> None:
+        await radio.cleanup(utc_now(), retention)
+
+    scheduled = [Job("cleanup", cleanup)]
+    rules = settings.playlist_rules_file
+    if rules is not None:
+
+        async def playlists() -> None:
+            await asyncio.to_thread(
+                build_playlists,
+                rules,
+                [channel.slug for channel in radio.channels],
+                settings.music_dir,
+                settings.playlists_dir,
+            )
+
+        scheduled.append(Job("playlists", playlists))
+    return scheduled
 
 
 @asynccontextmanager
 async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
     """Open the application's resources; close them in reverse order."""
+    channels = load_channels(
+        settings.channels_file,
+        required=settings.environment == "production",
+    )
+
     async with AsyncExitStack() as stack:
         database = Database(settings.database)
         stack.push_async_callback(database.close)
         await database.open()
 
-        yield AppContainer(settings=settings, database=database)
+        def unit_of_work() -> SqlRepositories:
+            return SqlRepositories(database.sessions)
+
+        covers = FileCoverStore(settings.data_dir / "covers")
+        radio = Radio(channels, unit_of_work, MusicDirectory(settings.music_dir), covers)
+        accounts = Accounts(unit_of_work, AvatarLibrary(settings.data_dir / "avatars" / "library"))
+
+        identities: IdentityVerifier | None = None
+        if settings.keycloak is not None:
+            identities = await stack.enter_async_context(open_keycloak(settings.keycloak))
+        icecast: IcecastStatus | None = None
+        if settings.icecast_status_url is not None:
+            icecast = await stack.enter_async_context(open_icecast(settings.icecast_status_url))
+
+        if settings.schedule.enabled:
+            scheduler = Scheduler(jobs(settings, radio), daily_at=settings.schedule.daily_at)
+            stack.push_async_callback(scheduler.aclose)
+            scheduler.start()
+
+        with on_shutdown_signal(radio.close):
+            try:
+                yield AppContainer(
+                    settings=settings,
+                    database=database,
+                    radio=radio,
+                    accounts=accounts,
+                    covers=covers,
+                    identities=identities,
+                    icecast=icecast,
+                )
+            finally:
+                radio.close()

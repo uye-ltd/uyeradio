@@ -12,18 +12,23 @@ from fastapi.routing import APIRoute
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api.dependencies.database import get_database
+from app.api.dependencies.container import get_container
+from app.api.dev_auth import router as dev_auth_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
+from app.api.internal import router as internal_router
 from app.api.v1 import router as v1_router
 from app.config import Settings, load_settings
-from app.container import AppContainer, open_container
+from app.container import AppContainer, open_container, refresh_metrics
 from app.core.logging import configure_logging
-from app.core.middleware import RequestMiddleware
+from app.core.middleware import BodyLimitMiddleware, RequestMiddleware
 from app.core.telemetry import configure_tracing
-from app.infra.db import Database
+from app.services.accounts import MAX_AVATAR_BYTES
 
 DISTRIBUTION: Final[str] = "uyeradio"
+
+# The largest request is the profile form with its picture.
+MAX_BODY_BYTES: Final[int] = MAX_AVATAR_BYTES + 1024 * 1024
 
 
 class State(TypedDict):
@@ -75,17 +80,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=config.cors_allow_headers,
         expose_headers=["X-Request-ID"],
     )
+    application.add_middleware(BodyLimitMiddleware, limit=MAX_BODY_BYTES)
     application.add_middleware(GZipMiddleware, minimum_size=1000)
     application.add_middleware(RequestMiddleware)
 
     register_error_handlers(application)
     application.include_router(health_router)
     application.include_router(v1_router)
+    application.include_router(internal_router)
+    if config.dev_user is not None:
+        application.include_router(dev_auth_router)
 
     @application.get("/metrics", include_in_schema=False)
-    async def metrics(database: Annotated[Database, Depends(get_database)]) -> Response:
+    async def metrics(container: Annotated[AppContainer, Depends(get_container)]) -> Response:
         """Serve Prometheus metrics on the internal application port."""
-        await database.check()
+        await refresh_metrics(container)
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     tracer_provider = configure_tracing(application, config.otlp_endpoint, config.name)

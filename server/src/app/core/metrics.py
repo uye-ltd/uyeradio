@@ -34,6 +34,26 @@ DATABASE_DURATION: Final[Histogram] = Histogram(
     "Database operation duration by backend and operation",
     ["backend", "operation"],
 )
+ICECAST_UP: Final[Gauge] = Gauge(
+    "app_icecast_up",
+    "Whether the latest Icecast status request succeeded",
+)
+CHANNEL_UP: Final[Gauge] = Gauge(
+    "app_channel_up",
+    "Whether the channel's mount is live on Icecast",
+    ["channel"],
+)
+CHANNEL_LISTENERS: Final[Gauge] = Gauge(
+    "app_channel_listeners",
+    "Listeners of the channel's mount",
+    ["channel"],
+)
+CHANNEL_TRACK_AGE: Final[Gauge] = Gauge(
+    "app_channel_track_age_seconds",
+    "Seconds since the current track of the channel started",
+    ["channel"],
+)
+SSE_CONNECTIONS: Final[Gauge] = Gauge("app_sse_connections", "Open event streams")
 
 
 @asynccontextmanager

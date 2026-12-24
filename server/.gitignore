@@ -212,6 +212,12 @@ __marimo__/
 # Project logs (anchored so a logs subpackage stays tracked)
 /logs/
 
+# Default data directory of the development server
+/data/
+
+# Local playlist rules
+/playlist-rules.json
+
 # Misc
 .DS_Store
 

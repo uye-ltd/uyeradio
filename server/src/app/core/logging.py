@@ -53,6 +53,9 @@ def configure_logging(level: str, fmt: Literal["json", "console"] = "json") -> N
     access.handlers.clear()
     access.propagate = False
 
+    # The metrics scrape asks Icecast every time; one line per request says nothing.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+
     structlog.configure(
         processors=[*shared_processors, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
         logger_factory=structlog.stdlib.LoggerFactory(),

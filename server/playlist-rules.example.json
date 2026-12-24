@@ -1,0 +1,11 @@
+{
+  "traumprinz": {
+    "include": ["first-collection", "second-collection/albums"],
+    "exclude": ["*/samples/*", "*.aiff"],
+    "extensions": ["flac", "mp3"]
+  },
+  "yurets": {
+    "include": ["third-collection"],
+    "limit": 2000
+  }
+}

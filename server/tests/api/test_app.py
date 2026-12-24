@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -118,9 +119,23 @@ def test_docs_follow_environment(client: TestClient, settings: Settings) -> None
         for path in client.get("/openapi.json").json()["paths"].values()
         for operation in path.values()
     }
-    assert operations == {"health-live", "health-ready"}
+    assert operations == {
+        "health-live",
+        "health-ready",
+        "me-change_profile",
+        "me-profile",
+        "me-save_track",
+        "public-channels",
+        "public-cover",
+        "public-events",
+        "users-avatar",
+        "users-user",
+    }
 
-    hidden = settings.model_copy(update={"environment": "production"})
+    Path("channels.json").write_text('{"channels": []}')
+    hidden = settings.model_copy(
+        update={"environment": "production", "channels_file": Path("channels.json")}
+    )
     with TestClient(create_app(hidden), base_url="http://localhost") as production:
         assert production.get("/docs").status_code == 404
         assert production.get("/openapi.json").status_code == 404
