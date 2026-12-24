@@ -127,10 +127,6 @@ class Database:
             return False
         return True
 
-    def unit_of_work(self) -> SqlUnitOfWork:
-        """Start a unit of work on a new session."""
-        return SqlUnitOfWork(self.sessions)
-
 
 @final
 class SqlUnitOfWork:

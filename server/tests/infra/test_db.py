@@ -10,7 +10,6 @@ from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from app.config.settings import DatabaseSettings
 from app.infra.db import Database, SqlUnitOfWork, describe_url, with_driver
-from app.services.unit_of_work import UnitOfWork
 from tests import postgres
 from tests.conftest import DatabaseFactory
 
@@ -93,20 +92,19 @@ async def test_unit_of_work_commits_and_rolls_back(database: Database) -> None:
     async with database.engine.begin() as connection:
         await connection.execute(text("CREATE TABLE IF NOT EXISTS probe (name text)"))
 
-    uow: UnitOfWork = database.unit_of_work()
+    uow = SqlUnitOfWork(database.sessions)
     async with uow:
-        assert isinstance(uow, SqlUnitOfWork)
         await uow.session.execute(text("INSERT INTO probe VALUES ('kept')"))
         await uow.commit()
 
-    async with database.unit_of_work() as discarded:
+    async with SqlUnitOfWork(database.sessions) as discarded:
         await discarded.session.execute(text("INSERT INTO probe VALUES ('discarded')"))
 
-    async with database.unit_of_work() as rolled_back:
+    async with SqlUnitOfWork(database.sessions) as rolled_back:
         await rolled_back.session.execute(text("INSERT INTO probe VALUES ('rolled back')"))
         await rolled_back.rollback()
 
-    async with database.unit_of_work() as reader:
+    async with SqlUnitOfWork(database.sessions) as reader:
         names = (await reader.session.scalars(text("SELECT name FROM probe"))).all()
     async with database.engine.begin() as connection:
         await connection.execute(text("DROP TABLE probe"))

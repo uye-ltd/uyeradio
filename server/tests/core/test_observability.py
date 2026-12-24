@@ -7,10 +7,8 @@ import pytest
 import structlog
 from fastapi import FastAPI
 from opentelemetry.sdk.trace import TracerProvider
-from prometheus_client import REGISTRY
 
 from app.core.logging import configure_logging
-from app.core.metrics import observe_database_operation
 from app.core.telemetry import configure_tracing
 
 
@@ -75,23 +73,3 @@ async def test_fresh_context_task_does_not_inherit_request_id(
     inherited, isolated = (json.loads(line) for line in capsys.readouterr().out.splitlines())
     assert inherited["request_id"] == "req-1"
     assert "request_id" not in isolated
-
-
-async def test_database_operations_are_counted() -> None:
-    async def run(failure: Exception | None) -> None:
-        async with observe_database_operation("test", "probe"):
-            if failure is not None:
-                raise failure
-
-    def count(result: str) -> float:
-        labels = {"backend": "test", "operation": "probe", "result": result}
-        return REGISTRY.get_sample_value("app_database_operations_total", labels) or 0
-
-    ok, error = count("ok"), count("error")
-
-    await run(None)
-    with pytest.raises(RuntimeError):
-        await run(RuntimeError("lost"))
-
-    assert count("ok") == ok + 1
-    assert count("error") == error + 1

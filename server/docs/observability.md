@@ -10,8 +10,6 @@ Each HTTP request receives a UUID `X-Request-ID`. A valid incoming UUID is prese
 | `app_http_request_duration_seconds` | Request latency histogram by method and route template |
 | `app_http_requests_in_progress` | HTTP requests currently being handled |
 | `app_storage_available` | Latest database probe (`backend="postgres"`): 1 up, 0 down |
-| `app_database_operations_total` | Database operations by backend, operation, and result |
-| `app_database_operation_duration_seconds` | Duration histogram by backend and operation |
 | `app_icecast_up` | Latest Icecast status request: 1 answered, 0 failed; needs `UYERADIO_ICECAST_STATUS_URL` |
 | `app_channel_up` | 1 when the channel's mount is live, by `channel` |
 | `app_channel_listeners` | Listeners of the mount, by `channel` |
@@ -19,7 +17,7 @@ Each HTTP request receives a UUID `X-Request-ID`. A valid incoming UUID is prese
 | `app_channel_playlist_built` | 1 when the server's latest build of the channel's playlist succeeded, 0 when it failed or the rules file is unreadable, by `channel` |
 | `app_sse_connections` | Open event streams |
 
-The Prometheus client also exposes its default Python and process metrics. `/metrics` runs the same database probe as `/ready` before exporting. The two database operation metrics are recorded by `observe_database_operation()`; use it in repository adapters. Avoid raw paths, IDs, query text, or user data in labels. `/metrics` shares the application port: the client nginx does not proxy it, and it must stay off the public network. The container runs one worker, avoiding Prometheus multiprocess setup.
+The Prometheus client also exposes its default Python and process metrics. `/metrics` runs the same database probe as `/ready` before exporting. Avoid raw paths, IDs, query text, or user data in labels. `/metrics` shares the application port: the client nginx does not proxy it, and it must stay off the public network. The container runs one worker, avoiding Prometheus multiprocess setup.
 
 Set `UYERADIO_OTLP_ENDPOINT` to a full OTLP/HTTP trace endpoint such as `http://collector:4318/v1/traces` to enable FastAPI request spans. Probe and metrics routes are not traced. Otherwise tracing is inactive. The repository does not run a collector.
 
