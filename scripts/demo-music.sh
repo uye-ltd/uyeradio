@@ -19,18 +19,22 @@ make_track() {
   set -- -metadata "title=$4" -metadata "artist=$5" -metadata "album=$6" -metadata "date=$7" -metadata "comment=$8"
   if [ -n "$color" ]; then
     ffmpeg -nostdin -v error -y -f lavfi -i "gradients=size=600x600:c0=$color:c1=black:nb_colors=2" \
-      -frames:v 1 "$cover"
-    set -- -i "$cover" -map 0:a -map 1:v -c:v copy -disposition:v attached_pic "$@"
+      -frames:v 1 "$work_dir/cover.jpg"
+    set -- -i "$work_dir/cover.jpg" -map 0:a -map 1:v -c:v copy -disposition:v attached_pic "$@"
   fi
   ffmpeg -nostdin -v error -y -f lavfi -i "aevalsrc=$left|$right:duration=60:sample_rate=44100" \
-    "$@" -b:a 192k -id3v2_version 3 "$file"
+    "$@" -b:a 192k -id3v2_version 3 "$work_dir/track.mp3"
+  # An interrupted run leaves no partial track.
+  mv "$work_dir/track.mp3" "$file"
 }
 
 slugs=$(sed -n 's/.*"slug": *"\([a-z0-9-]*\)".*/\1/p' "$channels_file")
 [ -n "$slugs" ] || { echo "No channels in $channels_file" >&2; exit 1; }
 
-cover=$(mktemp -d)/cover.jpg
-trap 'rm -r "${cover%/*}"' EXIT
+work_dir=$(mktemp -d)
+trap 'rm -r "$work_dir"' EXIT
+# dash and BusyBox skip the EXIT trap when a signal ends the shell.
+trap 'exit 130' INT TERM
 
 base=110
 for slug in $slugs; do
