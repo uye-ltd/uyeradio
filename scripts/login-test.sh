@@ -5,6 +5,8 @@
 # Needs Docker, openssl and Python 3.14+. Own Compose projects, random secrets and throwaway
 # volumes. Turnstile is faked as in the tests of infra-keycloak. Image names come from
 # UYERADIO_IMAGE_PREFIX, UYERADIO_IMAGE_TAG, KEYCLOAK_IMAGE, KEYCLOAK_CONFIG_IMAGE, UYE_GATE_IMAGE.
+# `tmp` and `open_registration` come from lib.sh of infra-keycloak, which shellcheck cannot follow.
+# shellcheck disable=SC2154
 set -euo pipefail
 
 RADIO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
