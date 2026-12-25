@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           working_directory: client
           # Hook-only tools (actionlint, hadolint, gitleaks) are not needed in CI.
@@ -43,7 +43,7 @@ jobs:
         env:
           LEFTHOOK: '0'
       # `pnpm api:check` exports the schema with `uv run --project ../server`.
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           working-directory: server
@@ -80,7 +80,7 @@ jobs:
           fi
       # No server here: the tests use the mocks of the bundle.
       - run: docker run --detach --name client --publish 8022:80 -e APP_ENABLE_MOCKS=true uyeradio-client:ci
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           working_directory: client
           # Hook-only tools (actionlint, hadolint, gitleaks) are not needed in CI.
