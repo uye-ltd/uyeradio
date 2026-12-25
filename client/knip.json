@@ -15,6 +15,6 @@
     "nsTypes": "off",
     "enumMembers": "off"
   },
-  "ignoreDependencies": ["@commitlint/cli"],
+  "ignoreDependencies": ["@commitlint/cli", "lefthook"],
   "ignoreBinaries": ["uv"]
 }
