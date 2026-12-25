@@ -145,7 +145,7 @@ A channel with a rule has its playlist rewritten entirely; a channel without one
 
 ## Avatar library
 
-The 999 pictures stay outside Git. Copy them to a directory on the server that uid 10001 can read and run `python -m app.tools.import_avatars /import` once in the server image, with that directory at `/import` and the data volume at `/data`; the full command is in the README of infra-ansible, "uyeradio". Running it again changes nothing.
+The 999 pictures stay outside Git. Run `playbooks/uyeradio-avatars.yml` of infra-ansible once with `-e uyeradio_avatars=<their directory on the control machine>`. Outside infra-ansible, run `python -m app.tools.import_avatars /import` in the server image, with a directory that uid 10001 can read at `/import` and the data volume at `/data`. Running it again changes nothing.
 
 New accounts get three random pictures; with an empty library they show a grey square.
 
