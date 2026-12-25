@@ -15,7 +15,8 @@ The container runs as uid 10001. Accounts, their avatars, saved tracks and plays
 
 ## Channel list
 
-`Broadcast` (`app/services/broadcast.py`) takes the list from the table `channel_list`, else the default file, gives it to `Radio` and writes it for liquidsoap. A list is stored only when its version is higher than the stored one. 
+`Broadcast` (`app/services/broadcast.py`) takes the list from the table `channel_list`, else the default file, gives it to `Radio` and writes it for liquidsoap. A list is stored only when its version is higher than the stored one. Lists and days arrive over the [broker](broker.md).
+
 ## Schedule
 
 `Broadcast` stores a day of a channel in `schedule_days` when its version is higher than the stored one, and writes `<slug>.schedule.json` from all days it knows, without the airings that ended over an hour ago. The daily run deletes days older than a week. A day of a channel that is not in the list waits for it.

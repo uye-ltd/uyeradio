@@ -68,7 +68,7 @@ An exact start depends on the clock of the host and on Liquidsoap keeping up: it
 }
 ```
 
-`started_at` is Unix time in seconds and does not change between repeats: `(channel, started_at, path)` identifies a play. With crossfade, a track starts when its fade-in begins, 10 seconds before the previous track ends. Text fields are UTF-8 strings, empty when the tag is missing. `year` is the four-digit year of the `year` or `date` tag. `label` comes from the `comment` tag, as in the original. `airing_id` and `track_key` are the `id` and `key` from the schedule, null for the playlist; `server` ignores them so far. Noise is not reported.
+`started_at` is Unix time in seconds and does not change between repeats: `(channel, started_at, path)` identifies a play. With crossfade, a track starts when its fade-in begins, 10 seconds before the previous track ends. Text fields are UTF-8 strings, empty when the tag is missing. `year` is the four-digit year of the `year` or `date` tag. `label` comes from the `comment` tag, as in the original. `airing_id` and `track_key` are the `id` and `key` from the schedule, null for the playlist; `server` stores them and sends every play to uyecast ([broker](../../server/docs/broker.md)). Both may be absent. Noise is not reported.
 
 CP1251 text in ID3 frames that declare ISO-8859-1 is restored: a text field with three or more accented letters in a row counts as CP1251.
 

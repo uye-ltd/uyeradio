@@ -3,7 +3,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Final, Protocol, final
 
-from app.services.channels import Channel, ChannelListRepository
+from app.services.channels import Channel, ChannelListRepository, ChannelSnapshot
 from app.services.radio import Radio
 from app.services.schedule import (
     Day,
@@ -71,6 +71,12 @@ class Broadcast:
     def schedule_ends(self) -> Mapping[str, float]:
         """When the schedule of each channel ends, as Unix time; 0 without a schedule."""
         return self._schedule_ends
+
+    async def apply(self, snapshot: Day | ChannelSnapshot) -> bool:
+        """Apply what uyecast sent; False when it is not newer than what is known."""
+        if isinstance(snapshot, Day):
+            return await self.apply_day(snapshot)
+        return await self.apply_channels(snapshot.version, snapshot.channels)
 
     async def apply_channels(self, version: int, channels: Sequence[Channel]) -> bool:
         """Store a channel list; False when it is not newer. Then bring everything up to date."""

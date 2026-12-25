@@ -1,4 +1,5 @@
 from app.config.settings import (
+    BrokerSettings,
     DatabaseSettings,
     KeycloakSettings,
     ScheduleSettings,
@@ -6,4 +7,11 @@ from app.config.settings import (
     load_settings,
 )
 
-__all__ = ["DatabaseSettings", "KeycloakSettings", "ScheduleSettings", "Settings", "load_settings"]
+__all__ = [
+    "BrokerSettings",
+    "DatabaseSettings",
+    "KeycloakSettings",
+    "ScheduleSettings",
+    "Settings",
+    "load_settings",
+]

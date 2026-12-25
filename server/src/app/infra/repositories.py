@@ -39,6 +39,8 @@ def to_play(row: PlayRow) -> Play:
         started_at=row.started_at,
         cover=row.cover,
         tags=TrackTags(row.title, row.artist, row.album, row.year, row.label),
+        airing_id=row.airing_id,
+        track_key=row.track_key,
     )
 
 
@@ -78,6 +80,8 @@ class SqlPlayRepository:
                 album=play.tags.album,
                 year=play.tags.year,
                 label=play.tags.label,
+                airing_id=play.airing_id,
+                track_key=play.track_key,
             )
             .on_conflict_do_nothing()
             .returning(PlayRow.id)
@@ -107,6 +111,26 @@ class SqlPlayRepository:
     async def covers(self) -> set[str]:
         """Return the digests of every cover in use."""
         return set(await self._session.scalars(select(PlayRow.cover).distinct()))
+
+    async def unpublished(self, limit: int) -> Sequence[Play]:
+        """Return the oldest plays that uyecast has not got yet."""
+        query = (
+            select(PlayRow)
+            .where(PlayRow.published_at.is_(None))
+            .order_by(PlayRow.started_at, PlayRow.id)
+            .limit(limit)
+        )
+        return [to_play(row) for row in await self._session.scalars(query)]
+
+    async def mark_published(self, play_ids: Sequence[UUID], at: datetime) -> None:
+        """Record that uyecast gets the plays."""
+        statement = update(PlayRow).where(PlayRow.id.in_(play_ids)).values(published_at=at)
+        await self._session.execute(statement)
+
+    async def pending(self) -> int:
+        """Count the plays that uyecast has not got yet."""
+        query = select(func.count()).where(PlayRow.published_at.is_(None))
+        return await self._session.scalar(query) or 0
 
 
 @final

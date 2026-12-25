@@ -1295,7 +1295,7 @@
     },
     "/ready": {
       "get": {
-        "description": "Report readiness of the database; 503 when it does not answer.",
+        "description": "Report readiness; 503 only when the database does not answer.",
         "operationId": "health-ready",
         "responses": {
           "200": {

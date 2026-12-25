@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     LargeBinary,
     MetaData,
     SmallInteger,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -72,7 +74,15 @@ class PlayRow(Base):
     """A track that a channel started."""
 
     __tablename__ = "plays"
-    __table_args__ = (UniqueConstraint("channel_id", "started_at", "path"),)
+    __table_args__ = (
+        UniqueConstraint("channel_id", "started_at", "path"),
+        Index(
+            "ix_plays_unpublished",
+            "started_at",
+            "id",
+            postgresql_where=text("published_at IS NULL"),
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     channel_id: Mapped[int]
@@ -84,6 +94,13 @@ class PlayRow(Base):
     album: Mapped[str] = mapped_column(Text)
     year: Mapped[str] = mapped_column(Text)
     label: Mapped[str] = mapped_column(Text)
+
+    # Null for music outside the schedule.
+    airing_id: Mapped[UUID | None]
+    track_key: Mapped[str | None] = mapped_column(String(255))
+
+    # When the broker confirmed the play; the pending ones are the outbox of the air log.
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SavedTrackRow(Base):

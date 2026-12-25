@@ -1,6 +1,6 @@
 import asyncio
 import contextvars
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -10,6 +10,8 @@ import structlog
 
 from app.config import Settings
 from app.core.metrics import (
+    AIR_LOG_PENDING,
+    BROKER_CONNECTED,
     CHANNEL_LISTENERS,
     CHANNEL_TRACK_AGE,
     CHANNEL_UP,
@@ -26,11 +28,13 @@ from app.infra.icecast import IcecastStatus, open_icecast
 from app.infra.keycloak import open_keycloak
 from app.infra.playlists import Outcome, build_playlists
 from app.infra.playout import PlaylistsDirectory
+from app.infra.rabbitmq import RabbitBroker
 from app.infra.repositories import SqlRepositories
 from app.infra.scheduler import Job, Scheduler, utc_now
 from app.infra.signals import on_shutdown_signal
 from app.infra.track_files import DemoTracks
 from app.services.accounts import Accounts
+from app.services.air_log import Publisher, publish_plays
 from app.services.broadcast import Broadcast
 from app.services.identity import IdentityVerifier
 from app.services.radio import Radio
@@ -54,6 +58,9 @@ class AppContainer:
 
     # None without Keycloak: no access token is accepted.
     identities: IdentityVerifier | None
+
+    # None without a broker URL: nothing is exchanged with uyecast.
+    broker: RabbitBroker | None
 
     # None when the status URL is unset.
     icecast: IcecastStatus | None
@@ -80,6 +87,7 @@ async def refresh_metrics(container: AppContainer) -> None:
 
     if await container.database.check():
         now = datetime.now(UTC)
+        AIR_LOG_PENDING.set(await radio.unpublished())
         states = await radio.states()
         CHANNEL_TRACK_AGE.clear()
         for state in states:
@@ -132,6 +140,23 @@ async def keep_playout_fresh(broadcast: Broadcast) -> None:
     while True:
         await asyncio.sleep(PLAYOUT_REFRESH_SECONDS)
         await update_playout(broadcast)
+
+
+def open_broker(
+    settings: Settings,
+    broadcast: Broadcast,
+    unit_of_work: Callable[[], SqlRepositories],
+) -> RabbitBroker | None:
+    """Create the broker client, or report that there is none to talk to."""
+    BROKER_CONNECTED.set(0)
+    if settings.broker.url is None:
+        logger.info("broker_disabled")
+        return None
+
+    async def publish(publisher: Publisher) -> int:
+        return await publish_plays(unit_of_work, publisher, utc_now)
+
+    return RabbitBroker(settings.broker.url.get_secret_value(), broadcast.apply, publish)
 
 
 async def cancel(task: asyncio.Task[None]) -> None:
@@ -187,6 +212,11 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
             task = asyncio.create_task(work, name=name, context=contextvars.Context())
             stack.push_async_callback(cancel, task)
 
+        broker = open_broker(settings, broadcast, unit_of_work)
+        if broker is not None:
+            stack.push_async_callback(broker.aclose)
+            broker.start()
+
         with on_shutdown_signal(radio.close):
             try:
                 yield AppContainer(
@@ -197,6 +227,7 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
                     accounts=accounts,
                     covers=covers,
                     identities=identities,
+                    broker=broker,
                     icecast=icecast,
                 )
             finally:

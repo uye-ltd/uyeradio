@@ -24,7 +24,7 @@ uv run poe audit            # pip-audit over locked dependencies
 
 Other tasks: `fmt-check`, `lint`, `lint-imports`, `typecheck`, `test`, `migrate` (`alembic upgrade head` on the configured Postgres database), `openapi` (export the schema to the client).
 
-Tests need Postgres: set `UYERADIO_TEST_DATABASE_URL` to a superuser DSN (CI does), or keep Docker running and the suite starts a throwaway `postgres:18` container.
+Tests need Postgres: set `UYERADIO_TEST_DATABASE_URL` to a superuser DSN (CI does), or keep Docker running and the suite starts a throwaway `postgres:18` container. The broker tests need RabbitMQ in the same way: `UYERADIO_TEST_RABBITMQ_URL` and `UYERADIO_TEST_RABBITMQ_CONTAINER` name a broker that they may wipe and restart.
 
 If the default uv cache is not writable (for example, in an agent sandbox) and dependencies are synced, run `UV_CACHE_DIR=<writable tmp dir> uv run --offline poe check`. A failed loopback request from a sandbox does not prove that a local server is down.
 
@@ -63,7 +63,7 @@ config    src/app/config/        Pydantic Settings and environment loading
 - The application must start and pass `/live` and `/ready` without credentials or an external service other than its Postgres database (`UYERADIO_DATABASE__URL`). Any other service's outage affects `/ready`, not `/live` or process startup.
 - Keep mutable settings and resource state scoped to the application lifespan or request. Tests must pass in random order without depending on process-wide state.
 - Expected failures raise a `ServiceError` subclass from services; `app/api/errors.py` renders them as RFC 9457 problem details.
-- Tests never use the network; only loopback connections to the test Postgres are allowed.
+- Tests never use the network; only loopback connections to the test Postgres and RabbitMQ are allowed.
 - Every secret setting is a `SecretStr` and gets step-by-step instructions in the README "Credentials" section in the same change; secrets stay out of logs and reprs.
 - Code, docs, comments, and commit messages are in English.
 
@@ -81,5 +81,6 @@ config    src/app/config/        Pydantic Settings and environment loading
 | ORM models, `src/app/infra/migrations/`, Alembic | [Migrations guide](docs/agents/migrations.md) |
 | Working in `tests/` | [Test guide](docs/agents/tests.md) |
 | Channels, webhook, covers, playlists, avatars, demo login | [Radio](docs/radio.md) and the [streaming contract](../docs/agents/streaming.md) |
+| Broker, schedule intake, air log | [Exchange with uyecast](docs/broker.md) and the [contract](../docs/contracts/README.md) |
 | Working in `docs/` or Markdown docs | [Docs guide](docs/agents/docs.md) |
 | Dependencies, `pyproject.toml`, `uv.lock` | [Dependency guide](docs/agents/pyproject.md) |

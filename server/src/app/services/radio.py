@@ -48,6 +48,10 @@ class Play:
     cover: str
     tags: TrackTags
 
+    # None for music outside the schedule.
+    airing_id: UUID | None = None
+    track_key: str | None = None
+
 
 @final
 @dataclass(frozen=True, slots=True)
@@ -58,6 +62,10 @@ class TrackReport:
     path: str
     started_at: datetime
     tags: TrackTags
+
+    # None for music outside the schedule.
+    airing_id: UUID | None = None
+    track_key: str | None = None
 
 
 @final
@@ -102,6 +110,18 @@ class PlayRepository(Protocol):
 
     async def covers(self) -> set[str]:
         """Return the digests of every cover in use."""
+        ...
+
+    async def unpublished(self, limit: int) -> Sequence[Play]:
+        """Return the oldest plays that uyecast has not got yet."""
+        ...
+
+    async def mark_published(self, play_ids: Sequence[UUID], at: datetime) -> None:
+        """Record that uyecast gets the plays."""
+        ...
+
+    async def pending(self) -> int:
+        """Count the plays that uyecast has not got yet."""
         ...
 
 
@@ -273,6 +293,11 @@ class Radio:
         """End the event streams."""
         self._events.close()
 
+    async def unpublished(self) -> int:
+        """Count the plays that wait for the broker."""
+        async with self._unit_of_work() as uow:
+            return await uow.plays.pending()
+
     async def cleanup(self, now: datetime, retention: timedelta) -> tuple[int, int]:
         """Forget old plays, then delete the covers that nothing uses."""
         async with self._unit_of_work() as uow:
@@ -291,6 +316,8 @@ class Radio:
             started_at=report.started_at,
             cover=await self._covers.cover_for(file, key),
             tags=clean_tags(report.tags),
+            airing_id=report.airing_id,
+            track_key=report.track_key,
         )
         async with self._unit_of_work() as uow:
             await uow.plays.add(play)

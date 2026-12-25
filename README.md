@@ -51,6 +51,22 @@ docker compose up --build --detach --wait         # http://127.0.0.1:8022
 
 It runs hardened and as `production`, so it has no demo login.
 
+### With the broker
+
+The exchange with uyecast (schedule, channel list, air log) is off unless `UYERADIO_BROKER__URL` is set. Both applications locally: start uyecast's broker in its checkout with `docker compose --profile broker up -d rabbitmq`, then
+
+```bash
+UYERADIO_BROKER__URL=amqp://uyecast:uyecast@host.docker.internal:5673/ \
+  docker compose -f compose.dev.yaml up --build
+```
+
+Without containers set `UYERADIO_BROKER__URL=amqp://uyecast:uyecast@127.0.0.1:5673/` in `server/.env`. Alone, with a broker of its own:
+
+```bash
+UYERADIO_BROKER__URL=amqp://uyeradio:uyeradio@rabbitmq:5672/ \
+  docker compose -f compose.dev.yaml --profile broker up --build
+```
+
 ### Ports
 
 | Port on 127.0.0.1 | Service | Started by |
@@ -69,10 +85,11 @@ It runs hardened and as `production`, so it has no demo login.
 | `UYERADIO_PLAYLIST_RULES` | Your own [rules file](server/docs/radio.md#playlist-rules) |
 | `UYERADIO_DEMO_SECONDS` | Length of new demo tracks, 60 by default |
 | `UYERADIO_CLIENT_PORT`, `UYERADIO_POSTGRES_PORT` | Other published ports of `compose.yaml` |
+| `UYERADIO_BROKER__URL`, `UYERADIO_RABBITMQ_PASSWORD` | The broker, see [above](#with-the-broker), and the password of the local one |
 | `UYERADIO_ENVIRONMENT`, `UYERADIO_DEV_USER` | For `compose.yaml`; the demo user needs `test` or `development` |
 | `UYERADIO_IMAGE_PREFIX`, `UYERADIO_IMAGE_TAG` | Image names, `uyeradio-*:local` by default |
 
-Named volumes keep the database, the demo music, the playlists and the covers.
+Named volumes keep the database, the demo music, the playlists, the covers and the messages of the broker.
 
 ## Verification
 
@@ -80,7 +97,7 @@ Named volumes keep the database, the demo music, the playlists and the covers.
 (cd server && uv run poe check)
 (cd client && pnpm check && pnpm test:e2e)
 python3 stream/test_stream.py              # the streaming images; needs ffmpeg
-python3 scripts/smoke_test.py              # the whole stack, about two minutes
+python3 scripts/smoke_test.py              # the whole stack, about three minutes
 scripts/login-test.sh <infra-keycloak> <uye-gate>   # registration and login, checkouts with the radio's branches
 ```
 
@@ -104,6 +121,16 @@ In production infra-ansible generates these values on the server, except the Tur
 
 1. Local development: `docker compose up -d postgres` creates both roles with the passwords in `server/.env.example`. To change them, set `UYERADIO_POSTGRES_PASSWORD`, `UYERADIO_OWNER_PASSWORD`, and `UYERADIO_APP_PASSWORD` before the first start, while the volume is empty.
 2. Other installs: generate a password for each role with `openssl rand -hex 32`, create the roles and the `uyeradio` database as [scripts/postgres/init-tenant.sh](scripts/postgres/init-tenant.sh) does, and put both DSNs in the server's secret environment. Never commit them.
+
+### RabbitMQ
+
+`UYERADIO_BROKER__URL` carries the password of uyeradio's broker user. It is optional; without it nothing is received or published, and `/ready` reports the broker as `disabled`.
+
+1. Local development: the broker of `--profile broker` has the user `uyeradio` with the password `uyeradio`; override it with `UYERADIO_RABBITMQ_PASSWORD` before the first start.
+2. Other installs: generate a password with `openssl rand -hex 32` and create the user: `rabbitmqctl add_user uyeradio <password>`.
+3. Give it the permissions listed in [docs/deployment.md](docs/deployment.md#broker): `rabbitmqctl set_permissions -p / uyeradio <configure> <write> <read>`. These rights do not create missing queues; on a broker without the topology of infra-rabbitmq allow `.*` for all three.
+4. Put `UYERADIO_BROKER__URL=amqp://uyeradio:<password>@<host>:5672/` in the server's secret environment. Percent-encode special characters of the password. Never commit it.
+5. To rotate it, run `rabbitmqctl change_password uyeradio <new>`, change the variable and recreate the server.
 
 ### Stream secret
 

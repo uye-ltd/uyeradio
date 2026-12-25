@@ -3,6 +3,7 @@ import logging
 from pathlib import Path
 from typing import Final
 
+import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -11,6 +12,7 @@ from sqlalchemy import Column, Integer
 from sqlalchemy.types import TypeDecorator
 
 from app.infra.db import alembic_config, render_item
+from tests import postgres
 from tests.conftest import DatabaseFactory
 
 ALEMBIC_INI: Final[Path] = Path(__file__).parents[2] / "alembic.ini"
@@ -29,6 +31,26 @@ def test_models_match_the_migrations(create_database: DatabaseFactory) -> None:
     command.upgrade(config, "head")
 
     command.check(config)
+
+
+def test_plays_from_before_the_air_log_are_not_sent(create_database: DatabaseFactory) -> None:
+    url = create_database()
+    config = alembic_config(url)
+    command.upgrade(config, "0003")
+    with psycopg.connect(postgres.libpq_url(url)) as connection:
+        connection.execute(
+            "INSERT INTO plays"
+            " (id, channel_id, path, started_at, cover, title, artist, album, year, label)"
+            " VALUES (gen_random_uuid(), 1, '/a', now(), '', '', '', '', '', '')"
+        )
+
+    command.upgrade(config, "head")
+
+    with psycopg.connect(postgres.libpq_url(url)) as connection:
+        [(waiting,)] = connection.execute(
+            "SELECT count(*) FROM plays WHERE published_at IS NULL"
+        ).fetchall()
+    assert waiting == 0
 
 
 def test_offline_mode_renders_sql(create_database: DatabaseFactory) -> None:

@@ -13,6 +13,8 @@ browser ─ /api/v1/public/, /stream/, pages ─▶ edge ─▶ client nginx ─
         └ /auth/, rest of /api/            ─▶ edge ─▶ uye-gate ─────▶ server
 ```
 
+The server also exchanges messages with uyecast through RabbitMQ, when it is configured ([Broker](#broker)).
+
 The radio does not depend on the server: it keeps playing while the server is down. Public pages do not depend on uye-gate or Keycloak.
 
 ## Images and releases
@@ -25,14 +27,14 @@ A push to `main` runs the checks, then builds and signs four images: `ghcr.io/uy
 
 | Service | Image user | Port | Volumes | Networks |
 | --- | --- | --- | --- | --- |
-| `uyeradio-server` | 10001 | 8020 | music (ro), playlists (rw), data at `/data`, default channel list and rules (ro) | radio, `postgres-net`, `auth-net`, `gate-net`, `telemetry-net` |
+| `uyeradio-server` | 10001 | 8020 | music (ro), playlists (rw), data at `/data`, default channel list and rules (ro) | radio, `postgres-net`, `auth-net`, `gate-net`, `telemetry-net`, `rabbitmq-net` |
 | `uyeradio-client` | root, drops to `nginx` | 80, published on loopback | none | radio, a non-internal network for the port |
 | `uyeradio-icecast` | 10001 | 8000 | none | radio |
 | `uyeradio-liquidsoap` | 10001 | none | music (ro), playlists (ro), default channel list (ro) | radio |
 
 "radio" is an internal network of the four containers. None of them needs a way out.
 
-All run with a read-only root filesystem, a tmpfs on `/tmp`, `cap_drop: [ALL]` and `no-new-privileges`. The client also needs a tmpfs on `/var/cache/nginx` and `/var/run` and the capabilities `NET_BIND_SERVICE`, `CHOWN`, `SETUID`, `SETGID`. Healthchecks are part of the images. `GET /ready` of the server also checks Postgres.
+All run with a read-only root filesystem, a tmpfs on `/tmp`, `cap_drop: [ALL]` and `no-new-privileges`. The client also needs a tmpfs on `/var/cache/nginx` and `/var/run` and the capabilities `NET_BIND_SERVICE`, `CHOWN`, `SETUID`, `SETGID`. Healthchecks are part of the images. `GET /ready` of the server also checks Postgres; it reports the broker and does not fail because of it.
 
 | Volume | Path in the containers | Contents |
 | --- | --- | --- |
@@ -43,6 +45,20 @@ All run with a read-only root filesystem, a tmpfs on `/tmp`, `cap_drop: [ALL]` a
 | rules | the directory `/etc/uyeradio/rules` | `playlist-rules.json`, written by infra-ansible, see [Connect the music](#connect-the-music) |
 
 Named volumes get the right owner from the images when they are empty.
+
+## Broker
+
+The shared RabbitMQ of infra-rabbitmq, on `rabbitmq-net`, vhost `/`, user `uyeradio`. That repository creates the topology of [docs/contracts](contracts/README.md) and the user; the server redeclares the same topology when it connects. The user needs:
+
+| Permission | Regex |
+| --- | --- |
+| configure | `^(uyecast\|uyeradio\|uyeradio\.schedule(\.dlq)?\|uyecast\.aired(\.dlq)?)$` |
+| write | `^(uyeradio\|uyecast\.aired\|uyeradio\.schedule)$` |
+| read | `^(uyecast\|uyeradio\|uyeradio\.schedule)$` |
+
+(`\|` is a plain `|` in the regex.) Without write on `amq.default` the user can redeclare the queues but cannot create a missing one with dead-lettering: RabbitMQ must have the topology first. Until then the server retries and the radio plays as without a broker. uyecast has its own user.
+
+Once uyecast sends channel lists, the channels of the API are uyecast's and may differ from [channels.json](../channels/channels.json): a check after deployment must not compare the two.
 
 ## Settings
 
@@ -60,6 +76,7 @@ Secrets are marked; [README "Credentials"](../README.md#credentials) explains th
 | | `UYERADIO_ICECAST_STATUS_URL` | `http://uyeradio-icecast:8000/status-json.xsl` |
 | | `UYERADIO_PLAYLIST_RULES_FILE` | `/etc/uyeradio/rules/playlist-rules.json` |
 | | `UYERADIO_DEMO_AUDIO_DIR` | a directory of mp3 files below `/music`, played for the tracks of the schedule until these have files of their own; unset, the schedule is stored but not played |
+| | `UYERADIO_BROKER__URL` | secret, `amqp://uyeradio:<password>@rabbitmq:5672/`; optional, unset nothing is received or published |
 | | `UYERADIO_OTLP_ENDPOINT` | `http://alloy-gateway:4318/v1/traces`, the full path |
 | client | `API_UPSTREAM` | `http://uyeradio-server:8020` |
 | | `ICECAST_UPSTREAM` | `http://uyeradio-icecast:8000` |
@@ -93,7 +110,7 @@ Keep the original `Host` and overwrite the `X-Forwarded-*` headers. Do not route
 
 The client image sends the Content Security Policy and the other security headers ([client/nginx](../client/nginx/security-headers.conf.template)). The edge adds HSTS and `X-Request-ID` and no CSP of its own: two policies would both apply.
 
-`/metrics` is scraped over `telemetry-net`: Alloy finds the server by its labels `uye.telemetry.scrape`, `uye.telemetry.port` (`8020`) and `uye.telemetry.job` and calls it by container IP, so this path alone answers under any host name.
+`/metrics` is scraped over `telemetry-net`: Alloy finds the server by its labels `uye.telemetry.scrape`, `uye.telemetry.port` (`8020`) and `uye.telemetry.job` (`uyeradio`) and calls it by container IP, so this path alone answers under any host name.
 
 ## Merge order
 

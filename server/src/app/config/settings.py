@@ -33,6 +33,19 @@ class DatabaseSettings(BaseModel):
     )
 
 
+class BrokerSettings(BaseModel):
+    """RabbitMQ shared with uyecast."""
+
+    url: SecretStr | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "AMQP URL of uyeradio's user, amqp://user:password@host:port/;"
+            " nothing is exchanged with uyecast when unset"
+        ),
+    )
+
+
 REALM_URL_PATTERN: Final[str] = r"^https?://[^\s?#]+[^\s?#/]$"
 USERNAME_PATTERN: Final[str] = r"^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$"
 
@@ -123,6 +136,10 @@ class Settings(BaseSettings):
     database: DatabaseSettings = Field(
         default_factory=DatabaseSettings,
         description="Postgres database",
+    )
+    broker: BrokerSettings = Field(
+        default_factory=BrokerSettings,
+        description="RabbitMQ",
     )
     stream_secret: SecretStr | None = Field(
         default=None,

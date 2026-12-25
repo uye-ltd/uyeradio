@@ -3,12 +3,18 @@
 # Vite http://127.0.0.1:8021, FastAPI 127.0.0.1:8020, Icecast 127.0.0.1:8023, Postgres 127.0.0.1:5434.
 # Sources are mounted read-only: the server reloads and Vite updates the page on every change.
 # A demo user signs in on the login button. For your own music set UYERADIO_MUSIC to an absolute
-# path that uid 10001 can read.
+# path that uid 10001 can read. With a broker of its own:
+#   UYERADIO_BROKER__URL=amqp://uyeradio:uyeradio@rabbitmq:5672/ docker compose -f compose.dev.yaml \
+#     --profile broker up --build
 name: uyeradio-dev
 
 services:
   postgres:
     extends: {file: compose.yaml, service: postgres}
+    restart: "no"
+
+  rabbitmq:
+    extends: {file: compose.yaml, service: rabbitmq}
     restart: "no"
 
   demo-music:
@@ -54,7 +60,7 @@ services:
         condition: service_healthy
       demo-music:
         condition: service_completed_successfully
-    networks: !override [app, stream, db, public]
+    networks: !override [app, stream, db, broker, public]
 
   client:
     image: ${UYERADIO_IMAGE_PREFIX:-uyeradio}-client-dev:${UYERADIO_IMAGE_TAG:-local}
@@ -85,6 +91,7 @@ services:
 
 volumes:
   postgres:
+  rabbitmq:
   demo-music:
   playlists:
   data:
@@ -95,6 +102,8 @@ networks:
   stream:
     internal: true
   db:
+    internal: true
+  broker:
     internal: true
   public:
   local:

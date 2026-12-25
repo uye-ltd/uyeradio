@@ -292,7 +292,7 @@ export const healthLive = <ThrowOnError extends boolean = false>(
 /**
  * Ready
  *
- * Report readiness of the database; 503 when it does not answer.
+ * Report readiness; 503 only when the database does not answer.
  */
 export const healthReady = <ThrowOnError extends boolean = false>(
   options?: Options<HealthReadyData, ThrowOnError>,

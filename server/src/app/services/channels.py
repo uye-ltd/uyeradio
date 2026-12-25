@@ -23,6 +23,15 @@ class Channel:
     tags: tuple[str, ...]
 
 
+@final
+@dataclass(frozen=True, slots=True)
+class ChannelSnapshot:
+    """A version of the whole channel list."""
+
+    version: int
+    channels: tuple[Channel, ...]
+
+
 class ChannelListRepository(Protocol):
     """The channel list received from uyecast."""
 

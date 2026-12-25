@@ -50,4 +50,17 @@ SCHEDULE_END: Final[Gauge] = Gauge(
     "Unix time at which the channel's known schedule ends; 0 without one",
     ["channel"],
 )
+BROKER_CONNECTED: Final[Gauge] = Gauge(
+    "app_broker_connected",
+    "Whether the broker connection is up; 0 also when no broker is configured",
+)
+BROADCAST_MESSAGES: Final[Counter] = Counter(
+    "app_broadcast_messages_total",
+    "Messages from uyecast by kind and result: applied, stale, rejected or retried",
+    ["kind", "result"],
+)
+AIR_LOG_PENDING: Final[Gauge] = Gauge(
+    "app_air_log_pending",
+    "Plays that the broker has not confirmed yet; they also pile up without a broker",
+)
 SSE_CONNECTIONS: Final[Gauge] = Gauge("app_sse_connections", "Open event streams")

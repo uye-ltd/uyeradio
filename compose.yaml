@@ -1,6 +1,8 @@
 # The production-like stack from built images, on http://127.0.0.1:8022:
 #   docker compose up --build --detach --wait
 # `docker compose up -d postgres` starts only the Postgres of the native workflow (127.0.0.1:5434).
+# With the broker of the exchange with uyecast:
+#   UYERADIO_BROKER__URL=amqp://uyeradio:uyeradio@rabbitmq:5672/ docker compose --profile broker up -d
 # Every password here is a local one; production secrets never enter the repository.
 name: uyeradio
 
@@ -38,6 +40,26 @@ services:
       retries: 10
     restart: unless-stopped
     networks: [db, local]
+
+  # Only the containers reach it, so it can run beside the broker of uyecast.
+  rabbitmq:
+    image: rabbitmq:4-management-alpine@sha256:6d46b6db6905068152b2930d3301ec7a8ab5ed4b287e2c8f57f23c86a338cd5a
+    profiles: [broker]
+    # The node name, and with it the data directory, follows the host name.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: uyeradio
+      RABBITMQ_DEFAULT_PASS: ${UYERADIO_RABBITMQ_PASSWORD:-uyeradio}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks: [broker]
 
   # Generates the demo music and playlists once; does nothing with a music folder of your own.
   demo-music:
@@ -111,6 +133,8 @@ services:
       UYERADIO_ENVIRONMENT: ${UYERADIO_ENVIRONMENT:-production}
       # Passed on only when set, and refused in production: the passwordless local login.
       UYERADIO_DEV_USER:
+      # Passed on only when set: RabbitMQ, locally the `rabbitmq` service of the profile `broker`.
+      UYERADIO_BROKER__URL:
       UYERADIO_DATABASE__URL: postgresql+asyncpg://uyeradio_app:${UYERADIO_APP_PASSWORD:-uyeradio_app}@postgres:5432/uyeradio
       UYERADIO_DATABASE__MIGRATION_URL: postgresql+psycopg://uyeradio_owner:${UYERADIO_OWNER_PASSWORD:-uyeradio_owner}@postgres:5432/uyeradio
       UYERADIO_STREAM_SECRET: ${UYERADIO_STREAM_SECRET:-local-stream-secret}
@@ -134,7 +158,7 @@ services:
         condition: service_healthy
       demo-music:
         condition: service_completed_successfully
-    networks: [app, stream, db]
+    networks: [app, stream, db, broker]
 
   client:
     <<: *hardening
@@ -155,17 +179,20 @@ services:
 
 volumes:
   postgres:
+  rabbitmq:
   demo-music:
   playlists:
   data:
 
 networks:
-  # No way out and no published ports: client to server, the radio, and Postgres.
+  # No way out and no published ports: client to server, the radio, Postgres, RabbitMQ.
   app:
     internal: true
   stream:
     internal: true
   db:
+    internal: true
+  broker:
     internal: true
   # Docker publishes ports only on networks that are not internal.
   public:

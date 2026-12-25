@@ -1,6 +1,7 @@
 import hmac
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
@@ -32,6 +33,10 @@ class TrackIn(BaseModel):
     year: str = ""
     label: str = ""
 
+    # Set for a track of the schedule.
+    airing_id: UUID | None = None
+    track_key: str | None = Field(default=None, max_length=255, pattern=r"^[^\x00]+$")
+
 
 def require_stream_secret(
     request: Request,
@@ -59,5 +64,13 @@ async def report_track(body: TrackIn, radio: Annotated[Radio, Depends(get_radio)
         raise RequestValidationError([error])
 
     tags = TrackTags(body.title, body.artist, body.album, body.year, body.label)
-    await radio.report(TrackReport(body.channel, body.path, started_at, tags))
+    report = TrackReport(
+        channel=body.channel,
+        path=body.path,
+        started_at=started_at,
+        tags=tags,
+        airing_id=body.airing_id,
+        track_key=body.track_key,
+    )
+    await radio.report(report)
     return Response(status_code=204)

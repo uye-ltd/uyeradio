@@ -3,7 +3,8 @@
 
 Starts its own Compose project on random ports with a demo user and short demo tracks, and removes
 it with its volumes afterwards. The stack starts without playlists, as before the music of the
-channels is connected; then the playlists are generated while it runs. Images are built when
+channels is connected; then the playlists are generated while it runs, and the test plays uyecast
+on a broker of its own: it sends a day and reads the plays. Images are built when
 missing; UYERADIO_IMAGE_PREFIX and UYERADIO_IMAGE_TAG choose them.
 """
 # A command-line script: it prints results, passes its environment to Compose and runs fixed
@@ -21,8 +22,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -48,7 +50,39 @@ ENVIRONMENT: Final[dict[str, str]] = {
     "UYERADIO_CLIENT_PORT": "0",
     "UYERADIO_POSTGRES_PORT": "0",
     "UYERADIO_DEMO_SECONDS": str(TRACK_SECONDS),
+    "COMPOSE_PROFILES": "broker",
+    "UYERADIO_BROKER__URL": "amqp://uyeradio:uyeradio@rabbitmq:5672/",
 }
+
+# Run in the server container, which has the client library and reaches the broker.
+PUBLISH: Final[str] = """
+import asyncio, os, sys
+import aio_pika
+
+async def main():
+    async with await aio_pika.connect(os.environ["UYERADIO_BROKER__URL"]) as connection:
+        exchange = await (await connection.channel()).get_exchange("uyecast")
+        await exchange.publish(aio_pika.Message(sys.argv[2].encode()), sys.argv[1])
+
+asyncio.run(main())
+"""
+TAKE_AIRED: Final[str] = """
+import asyncio, os
+import aio_pika
+
+async def main():
+    async with await aio_pika.connect(os.environ["UYERADIO_BROKER__URL"]) as connection:
+        queue = await (await connection.channel()).get_queue("uyecast.aired")
+        while message := await queue.get(no_ack=True, fail=False):
+            print(message.body.decode())
+
+asyncio.run(main())
+"""
+READY: Final[str] = """
+import urllib.request
+print(urllib.request.urlopen("http://127.0.0.1:8020/ready", timeout=5).read().decode())
+"""
+AIRING_SECONDS: Final[int] = 45
 
 type Channel = dict[str, object]
 
@@ -238,6 +272,94 @@ def connect_music(site: Site) -> None:
     check("the new playlists play without a restart of Liquidsoap", same)
 
 
+def on_air(site: Site) -> dict[str, object]:
+    """Return the current track of the tested channel, empty while it is silent."""
+    channel = site.channel()
+    current = channel["current"] if channel else None
+    return current if isinstance(current, dict) else {}
+
+
+def check_exchange(site: Site) -> None:
+    """Send a channel list and a day as uyecast does, and read the plays, also after an outage."""
+    channels = json.loads((ROOT / "channels/channels.json").read_text())["channels"]
+    [channel] = [item for item in channels if item["slug"] == SLUG]
+    channel["tags"] = ["from the broker"]
+    body = {"schema": 1, "version": 1, "channels": channels}
+    compose("exec", "server", "python", "-c", PUBLISH, "channels", json.dumps(body))
+    wait_for(
+        "the new channel list",
+        20,
+        lambda: (c := site.channel()) and c["tags"] == ["from the broker"],
+    )
+    passed("a channel list from the broker reaches the listeners")
+
+    # An airing belongs to one UTC date.
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(seconds=25)
+    end = start + timedelta(seconds=AIRING_SECONDS)
+    if end.date() != start.date():
+        start = end.replace(hour=0, minute=0, second=0)
+        end = start + timedelta(seconds=AIRING_SECONDS)
+    title, key, airing_id = "Scheduled track", "spotify:smoke", str(uuid.uuid4())
+    track = {"key": key, "title": title, "artists": ["Smoke"], "duration_ms": 30_000}
+    airing = {
+        "id": airing_id,
+        "starts_at": f"{start:%Y-%m-%dT%H:%M:%SZ}",
+        "ends_at": f"{end:%Y-%m-%dT%H:%M:%SZ}",
+        "start_mode": "hard",
+        "programme": {"slug": "smoke", "title": "Smoke"},
+        "episode": {"number": 1, "title": "Smoke"},
+        "tracks": [track],
+    }
+    day = {
+        "schema": 1,
+        "channel_id": channel["id"],
+        "slug": SLUG,
+        "date": f"{start:%Y-%m-%d}",
+        "version": 1,
+        "airings": [airing],
+    }
+    compose("exec", "server", "python", "-c", PUBLISH, f"day.{channel['id']}", json.dumps(day))
+    wait_for(
+        "the scheduled track on air",
+        (start - datetime.now(UTC)).total_seconds() + 20,
+        lambda: on_air(site).get("title") == title,
+    )
+    began = datetime.fromisoformat(str(on_air(site)["started_at"]))
+    late = (began - start).total_seconds()
+    check("the scheduled track starts on time", abs(late) < 2, f"{late:+.2f} s")
+
+    aired: list[dict[str, object]] = []
+
+    def received(field: str, value: object) -> bool:
+        lines = compose("exec", "server", "python", "-c", TAKE_AIRED).splitlines()
+        aired.extend(json.loads(line) for line in lines)
+        return any(message[field] == value for message in aired)
+
+    wait_for("the play in the air log", 20, lambda: received("airing_id", airing_id))
+    [message] = [message for message in aired if message["airing_id"] == airing_id]
+    check("the air log names the scheduled track", message["track_key"] == key, message)
+
+    # Later an unconfirmed play may be sent twice.
+    ids = [message["id"] for message in aired]
+    check("every play arrives once", len(ids) == len(set(ids)), f"{len(ids)} plays")
+
+    compose("stop", "rabbitmq")
+    wait_for(
+        "music after the airing without the broker",
+        AIRING_SECONDS + 60,
+        lambda: (c := on_air(site)) and datetime.fromisoformat(str(c["started_at"])) >= end,
+    )
+    unheard = on_air(site)["play_id"]
+    ready = json.loads(compose("exec", "server", "python", "-c", READY))
+    check("the server is ready without the broker", ready["status"] == "ok", ready)
+    check("it reports the outage", ready["dependencies"]["broker"] == "unavailable")
+    check("the stream goes on without the broker", len(site.stream(6)) == 6 * BYTES_PER_SECOND)
+
+    compose("up", "--detach", "--no-recreate", "--wait", "rabbitmq")
+    wait_for("the plays of the outage", 60, lambda: received("id", unheard))
+    passed("the plays of the outage arrive after it")
+
+
 def run_checks() -> None:
     """Check the running stack."""
     port = compose("port", "client", "80").strip().rsplit(":", 1)[1]
@@ -286,6 +408,8 @@ def run_checks() -> None:
         if "->" in line and line.split()[0] not in ("client", "postgres")
     ]  # fmt: skip
     check("server, Icecast and Liquidsoap publish no ports", not published, published)
+
+    check_exchange(site)
 
     compose("stop", "server")
     status, _ = site.request("GET", "/api/v1/public/channels")

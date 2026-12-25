@@ -43,6 +43,7 @@ class FakeStore:
     """The committed and uncommitted state of a fake database."""
 
     plays: list[Play] = field(default_factory=list)
+    published: dict[UUID, datetime] = field(default_factory=dict)
     accounts: dict[str, Account] = field(default_factory=dict)
     avatars: dict[UUID, dict[int, bytes]] = field(default_factory=dict)
     tracks: dict[UUID, list[tuple[str, SavedTrack]]] = field(default_factory=dict)
@@ -79,6 +80,16 @@ class FakePlays:
         old = [p for p in self.store.plays if p.started_at < moment]
         self.store.plays = [p for p in self.store.plays if p not in old]
         return len(old)
+
+    async def unpublished(self, limit: int) -> Sequence[Play]:
+        waiting = [p for p in self.store.plays if p.id not in self.store.published]
+        return sorted(waiting, key=lambda p: p.started_at)[:limit]
+
+    async def mark_published(self, play_ids: Sequence[UUID], at: datetime) -> None:
+        self.store.published |= dict.fromkeys(play_ids, at)
+
+    async def pending(self) -> int:
+        return len(await self.unpublished(len(self.store.plays)))
 
     async def covers(self) -> set[str]:
         return {p.cover for p in self.store.plays}

@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 
@@ -182,3 +183,24 @@ async def test_only_a_newer_day_replaces_the_stored_one(units: Units) -> None:
     assert both == [first, later]
     assert after == left == [later]
     assert deleted == 2
+
+
+async def test_plays_wait_until_they_are_published(units: Units) -> None:
+    plays = [
+        replace(play(minute=n, path=f"/{n}"), airing_id=uuid4(), track_key="spotify:a")
+        for n in (2, 0, 1)
+    ]
+    async with units() as uow:
+        for item in plays:
+            await uow.plays.add(item)
+        await uow.commit()
+
+    async with units() as uow:
+        first = await uow.plays.unpublished(2)
+        await uow.plays.mark_published([item.id for item in first], datetime.now(UTC))
+        rest = await uow.plays.unpublished(2)
+        waiting = await uow.plays.pending()
+
+    assert first == [plays[1], plays[2]]
+    assert rest == [plays[0]]
+    assert waiting == 1

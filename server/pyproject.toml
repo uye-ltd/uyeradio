@@ -37,6 +37,7 @@ dependencies = [
     "python-multipart>=0.0.20",
     "pyjwt[crypto]>=2.10.1",
     "httpx2>=2.13.1",
+    "aio-pika>=10.2.7",
 ]
 
 [project.urls]
@@ -57,6 +58,8 @@ dev = [
     "pytest-xdist>=3.8.0",
     "ruff>=0.16.10",
     "testcontainers[postgres]>=4.14",
+    "jsonschema>=4.26.0",
+    "types-jsonschema>=4.26.0.20261224",
 ]
 # BUILD BACKEND ----------------------------------------------------------------
 [build-system]
@@ -84,7 +87,7 @@ wheel-exclude = ["**/.DS_Store"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # xdist workers talk to the controller over Unix sockets; tests reach Postgres on loopback only.
-addopts = "-ra --tb=short --strict-markers --strict-config -n auto --disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,::1"
+addopts = "-ra --tb=short --strict-markers --strict-config -n auto --dist loadgroup --disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,::1"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 xfail_strict = true
@@ -243,6 +246,7 @@ forbidden_modules = [
     "sqlalchemy",
     "psycopg",
     "asyncpg",
+    "aio_pika",
     "app.api",
     "app.infra",
     "app.core",
@@ -278,7 +282,7 @@ exhaustive = true
 name = "Service modules layers"
 type = "layers"
 containers = ["app.services"]
-layers = ["accounts | broadcast", "identity | radio", "channels | events | schedule | unit_of_work | errors"]
+layers = ["accounts | air_log | broadcast", "identity | radio", "channels | events | schedule | unit_of_work | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -307,6 +311,9 @@ name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
 layers = [
+    "rabbitmq",
+    "consumer | relay",
+    "backoff | wire",
     "playlists | playout | track_files",
     "channels | icecast | keycloak | scheduler | signals",
     "avatars | covers | repositories",
@@ -330,6 +337,7 @@ forbidden_modules = [
     "aiofiles",
     "aiohappyeyeballs",
     "aiohttp",
+    "aiormq",
     "aiosignal",
     "annotated_doc",
     "annotated_types",
@@ -361,6 +369,7 @@ forbidden_modules = [
     "hyperframe",
     "idna",
     "iniconfig",
+    "jsonschema_specifications",
     "librt",
     "magic_filter",
     "mako",
@@ -370,6 +379,7 @@ forbidden_modules = [
     "multidict",
     "mypy_extensions",
     "packaging",
+    "pamqp",
     "pastel",
     "pathspec",
     "pluggy",
@@ -377,8 +387,10 @@ forbidden_modules = [
     "psycopg_binary",
     "pydantic_core",
     "pygments",
+    "referencing",
     "requests",
     "rich",
+    "rpds",
     "selectolax",
     "truststore",
     "typing_extensions",

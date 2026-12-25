@@ -57,7 +57,7 @@ def test_concurrent_startups_migrate_once(create_database: DatabaseFactory) -> N
     assert [process.returncode for process in processes] == [0, 0, 0], errors
     with psycopg.connect(postgres.libpq_url(url)) as connection:
         versions = connection.execute("SELECT version_num FROM alembic_version").fetchall()
-    assert versions == [("0003",)]
+    assert versions == [("0004",)]
 
 
 def test_urls_get_the_driver_and_hide_the_password() -> None:
