@@ -1,6 +1,6 @@
 # Message contracts
 
-uyecast and uyeradio talk through RabbitMQ. **This is a copy.** The source of the contract is `docs/contracts/` of uyecast (repository uyebroadcast). Change both in one task, and make a new schema version for an incompatible change.
+uyecast and uyeradio talk through RabbitMQ. **This is a copy.** The source of the contract is `docs/contracts/` of uyecast. Change both in one task, and make a new schema version for an incompatible change.
 
 | Exchange (topic, durable) | Routing key | Schema | Consumer queue (durable) |
 |---|---|---|---|
