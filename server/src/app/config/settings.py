@@ -141,6 +141,13 @@ class Settings(BaseSettings):
         default=Path("data"),
         description="Writable directory of covers and the avatar library",
     )
+    demo_audio_dir: Path | None = Field(
+        default=None,
+        description=(
+            "Directory of mp3 files, inside the music directory, played for the tracks of the"
+            " schedule; the schedule is not played when unset"
+        ),
+    )
     channels_file: Path = Field(
         default=Path("../channels/channels.json"),
         description="Default channel list, until uyecast sends one; required in production",
@@ -177,6 +184,13 @@ class Settings(BaseSettings):
         """Never serve the passwordless demo login to the public."""
         if self.environment == "production" and self.dev_user is not None:
             raise ValueError("UYERADIO_DEV_USER must not be set in production")
+        return self
+
+    @model_validator(mode="after")
+    def keep_demo_audio_in_the_music(self) -> Self:
+        """Liquidsoap sees only the music directory, and reports from outside it are refused."""
+        if self.demo_audio_dir and not self.demo_audio_dir.is_relative_to(self.music_dir):
+            raise ValueError("UYERADIO_DEMO_AUDIO_DIR must be inside UYERADIO_MUSIC_DIR")
         return self
 
     @property

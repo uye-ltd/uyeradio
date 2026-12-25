@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "channel_id": 1,
+  "slug": "traumprinz",
+  "date": "2027-01-01",
+  "version": 2,
+  "airings": [
+    {
+      "id": "0d6c5a1e-3b0f-4a57-9d6a-6f0f4a1b2c01",
+      "starts_at": "2027-01-01T00:00:00Z",
+      "ends_at": "2027-01-01T12:00:00Z",
+      "start_mode": "soft",
+      "programme": {
+        "title": "Night drift",
+        "slug": "night-drift"
+      },
+      "episode": {
+        "number": 3,
+        "title": null
+      },
+      "tracks": [
+        {
+          "key": "spotify:0000000000000000000001",
+          "title": "First track",
+          "artists": [
+            "Artist One"
+          ],
+          "duration_ms": 21600000
+        },
+        {
+          "key": "bandcamp:track:1001",
+          "title": "Second track",
+          "artists": [
+            "Artist One",
+            "Artist Two"
+          ],
+          "duration_ms": 21700000
+        }
+      ]
+    },
+    {
+      "id": "0d6c5a1e-3b0f-4a57-9d6a-6f0f4a1b2c02",
+      "starts_at": "2027-01-01T12:00:00Z",
+      "ends_at": "2027-01-02T00:00:00Z",
+      "start_mode": "hard",
+      "programme": {
+        "title": "Moscow techno",
+        "slug": "moscow-techno"
+      },
+      "episode": {
+        "number": 5,
+        "title": "Warehouse"
+      },
+      "tracks": [
+        {
+          "key": "spotify:0000000000000000000001",
+          "title": "First track",
+          "artists": [
+            "Artist One"
+          ],
+          "duration_ms": 21600000
+        },
+        {
+          "key": "bandcamp:track:1001",
+          "title": "Second track",
+          "artists": [
+            "Artist One",
+            "Artist Two"
+          ],
+          "duration_ms": 21700000
+        }
+      ]
+    }
+  ]
+}

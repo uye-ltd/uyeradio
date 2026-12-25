@@ -36,7 +36,7 @@ All run with a read-only root filesystem, a tmpfs on `/tmp`, `cap_drop: [ALL]` a
 
 | Volume | Path in the containers | Contents |
 | --- | --- | --- |
-| playlists | `/playlists` | Generated `<slug>.m3u8` and `channels.json`; the server recreates them |
+| playlists | `/playlists` | Generated `<slug>.m3u8`, `<slug>.schedule.json` and `channels.json`; the server recreates them |
 | data | `/data` | `covers/` and the avatar library |
 | music | `/music` | The music, at the same path in both containers, readable by uid 10001 |
 | channel list | `/etc/uyeradio/channels.json` | A copy of [channels/channels.json](../channels/channels.json), which the images do not contain. The default list: once uyecast has sent one, changes of this file have no effect |
@@ -59,6 +59,7 @@ Secrets are marked; [README "Credentials"](../README.md#credentials) explains th
 | | `UYERADIO_KEYCLOAK__INTERNAL_URL` | `http://keycloak:8080/realms/uye` |
 | | `UYERADIO_ICECAST_STATUS_URL` | `http://uyeradio-icecast:8000/status-json.xsl` |
 | | `UYERADIO_PLAYLIST_RULES_FILE` | `/etc/uyeradio/rules/playlist-rules.json` |
+| | `UYERADIO_DEMO_AUDIO_DIR` | a directory of mp3 files below `/music`, played for the tracks of the schedule until these have files of their own; unset, the schedule is stored but not played |
 | | `UYERADIO_OTLP_ENDPOINT` | `http://alloy-gateway:4318/v1/traces`, the full path |
 | client | `API_UPSTREAM` | `http://uyeradio-server:8020` |
 | | `ICECAST_UPSTREAM` | `http://uyeradio-icecast:8000` |

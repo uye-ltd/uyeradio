@@ -3,7 +3,7 @@
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from app.services.accounts import Account, Avatar, InvalidImageError, SavedTrack
 from app.services.channels import Channel
 from app.services.radio import Play, TrackTags
+from app.services.schedule import Airing, Day, ScheduledTrack
 
 
 def play(
@@ -26,6 +27,17 @@ def play(
     return Play(uuid4(), channel_id, path, started, cover, TrackTags(title=title))
 
 
+def airing(
+    start: datetime,
+    hours: float = 1,
+    *keys: str,
+    hard: bool = False,
+    duration_ms: int = 60_000,
+) -> Airing:
+    tracks = tuple(ScheduledTrack(key, f"Title {key}", "Artist", duration_ms) for key in keys)
+    return Airing(uuid4(), start, start + timedelta(hours=hours), hard, tracks)
+
+
 @dataclass
 class FakeStore:
     """The committed and uncommitted state of a fake database."""
@@ -35,6 +47,7 @@ class FakeStore:
     avatars: dict[UUID, dict[int, bytes]] = field(default_factory=dict)
     tracks: dict[UUID, list[tuple[str, SavedTrack]]] = field(default_factory=dict)
     channels: tuple[int, Sequence[Channel]] | None = None
+    days: dict[tuple[int, date], Day] = field(default_factory=dict)
     commits: int = 0
 
     def unit_of_work(self) -> FakeUnitOfWork:
@@ -83,6 +96,29 @@ class FakeChannelList:
             return False
         self.store.channels = (version, channels)
         return True
+
+
+class FakeDays:
+    def __init__(self, store: FakeStore) -> None:
+        self.store = store
+
+    async def replace(self, day: Day) -> bool:
+        stored = self.store.days.get((day.channel_id, day.date))
+        if stored is not None and stored.version >= day.version:
+            return False
+        self.store.days[day.channel_id, day.date] = day
+        return True
+
+    async def airings(self, channel_id: int, since: date) -> Sequence[Airing]:
+        days = sorted(self.store.days.values(), key=lambda day: day.date)
+        found = [day for day in days if day.channel_id == channel_id and day.date >= since]
+        return [airing for day in found for airing in day.airings]
+
+    async def delete_before(self, day: date) -> int:
+        old = [key for key in self.store.days if key[1] < day]
+        for key in old:
+            del self.store.days[key]
+        return len(old)
 
 
 class FakeAccounts:
@@ -170,6 +206,7 @@ class FakeUnitOfWork:
         self.plays = FakePlays(store)
         self.accounts = FakeAccounts(store)
         self.channel_list = FakeChannelList(store)
+        self.days = FakeDays(store)
         self.store = store
 
     async def __aenter__(self) -> Self:

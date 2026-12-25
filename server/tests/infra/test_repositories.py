@@ -8,7 +8,8 @@ import pytest
 from app.infra.db import Database
 from app.infra.repositories import SqlRepositories
 from app.services.channels import Channel
-from tests.fakes import play
+from app.services.schedule import Airing, Day
+from tests.fakes import airing, play
 
 type Units = Callable[[], SqlRepositories]
 
@@ -148,3 +149,36 @@ async def test_only_a_newer_channel_list_replaces_the_stored_one(units: Units) -
     async with units() as uow:
         assert await uow.channel_list.get() == (second, first)
     assert results == [True, False, False, True]
+
+
+async def test_only_a_newer_day_replaces_the_stored_one(units: Units) -> None:
+    midnight = datetime(2027, 1, 1, tzinfo=UTC)
+    first, second, later = (
+        airing(midnight + timedelta(days=days), 24, "spotify:a", hard=days == 1)
+        for days in (0, 0, 1)
+    )
+
+    async def replace_day(version: int, item: Airing, channel_id: int = 1) -> bool:
+        async with units() as uow:
+            day = Day(channel_id, item.starts_at.date(), version, (item,))
+            stored = await uow.days.replace(day)
+            await uow.commit()
+        return stored
+
+    results = [
+        await replace_day(1, later),
+        await replace_day(2, first),
+        await replace_day(2, second),
+        await replace_day(1, second),
+        await replace_day(1, second, channel_id=2),
+    ]
+    async with units() as uow:
+        both = await uow.days.airings(1, midnight.date())
+        after = await uow.days.airings(1, later.starts_at.date())
+        deleted = await uow.days.delete_before(later.starts_at.date())
+        left = await uow.days.airings(1, midnight.date())
+
+    assert results == [True, True, False, False, True]
+    assert both == [first, later]
+    assert after == left == [later]
+    assert deleted == 2

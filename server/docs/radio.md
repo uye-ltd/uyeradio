@@ -7,7 +7,7 @@ The contract with `stream/` and `client/` is [docs/agents/streaming.md](../../do
 | Setting | Image default | Access | Contents |
 | --- | --- | --- | --- |
 | `UYERADIO_MUSIC_DIR` | `/music` | read | The music, at the same path as in liquidsoap |
-| `UYERADIO_PLAYLISTS_DIR` | `/playlists` | write | What liquidsoap reads: generated `<slug>.m3u8` files and `channels.json` |
+| `UYERADIO_PLAYLISTS_DIR` | `/playlists` | write | What liquidsoap reads: generated `<slug>.m3u8`, `<slug>.schedule.json` and `channels.json` |
 | `UYERADIO_DATA_DIR` | `/data` | write | `covers/` and `avatars/library/` |
 | `UYERADIO_CHANNELS_FILE` | `/etc/uyeradio/channels.json` | read | The default channel list |
 
@@ -15,7 +15,14 @@ The container runs as uid 10001. Accounts, their avatars, saved tracks and plays
 
 ## Channel list
 
-`Broadcast` (`app/services/broadcast.py`) takes the list from the table `channel_list`, else the default file, gives it to `Radio` and writes it for liquidsoap. A list is stored only when its version is higher than the stored one. The files are written again at start and after every message; a failure is logged as `playout_not_updated` and liquidsoap goes on with the files it has.
+`Broadcast` (`app/services/broadcast.py`) takes the list from the table `channel_list`, else the default file, gives it to `Radio` and writes it for liquidsoap. A list is stored only when its version is higher than the stored one. 
+## Schedule
+
+`Broadcast` stores a day of a channel in `schedule_days` when its version is higher than the stored one, and writes `<slug>.schedule.json` from all days it knows, without the airings that ended over an hour ago. The daily run deletes days older than a week. A day of a channel that is not in the list waits for it.
+
+`TrackFiles` (`app/services/schedule.py`) finds the audio of a track. Its only implementation, `DemoTracks`, plays the mp3 files of `UYERADIO_DEMO_AUDIO_DIR` by the "Demo audio" rule of the [message contract](../../docs/contracts/README.md), cut to the length of the track; a longer track ends with the file. uyecast previews the same audio when its own directory holds the same files. Tracks without a file are left out, and so are airings without tracks: the playlist plays there.
+
+The files are written at start, after every change and every 5 minutes, and only when their content differs. A failure is logged as `playout_not_updated`; liquidsoap goes on with the files it has.
 
 ## Playlist rules
 

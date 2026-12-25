@@ -8,6 +8,7 @@ from typing import final
 from app.infra.channels import GENERATED_NAME
 from app.infra.images import write_atomically
 from app.services.channels import Channel
+from app.services.schedule import PlayoutAiring
 
 
 def replace_json(target: Path, document: Mapping[str, object]) -> None:
@@ -33,3 +34,11 @@ class PlaylistsDirectory:
         if channels:
             document = {"channels": [asdict(channel) for channel in channels]}
             await asyncio.to_thread(replace_json, self._directory / GENERATED_NAME, document)
+
+    async def write_schedule(self, slug: str, airings: Sequence[PlayoutAiring]) -> None:
+        """Replace the schedule of a channel; one that never had any gets no file."""
+        target = self._directory / f"{slug}.schedule.json"
+        if not airings and not await asyncio.to_thread(target.exists):
+            return
+        document = {"airings": [asdict(airing) for airing in airings]}
+        await asyncio.to_thread(replace_json, target, document)

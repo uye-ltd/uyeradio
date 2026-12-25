@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "7b1f8a52-59f2-4c6e-8c39-0f6f0d6f9a10",
+  "channel_id": 1,
+  "started_at": "2027-01-01T00:00:00Z",
+  "airing_id": "0d6c5a1e-3b0f-4a57-9d6a-6f0f4a1b2c01",
+  "track_key": "spotify:0000000000000000000001",
+  "title": "First track",
+  "artist": "Artist One"
+}

@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Schedule of one channel for one UTC day",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "channel_id",
+    "slug",
+    "date",
+    "version",
+    "airings"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1,
+      "description": "Contract version."
+    },
+    "channel_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "maxLength": 64
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Grows with every snapshot; a receiver applies only a higher version."
+    },
+    "airings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "starts_at",
+          "ends_at",
+          "start_mode",
+          "programme",
+          "episode",
+          "tracks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC, RFC 3339 with a Z suffix."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC, RFC 3339 with a Z suffix."
+          },
+          "start_mode": {
+            "enum": [
+              "soft",
+              "hard"
+            ]
+          },
+          "programme": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "slug"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$",
+                "maxLength": 64
+              }
+            }
+          },
+          "episode": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "title"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "title",
+                "artists",
+                "duration_ms"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^(spotify|bandcamp):.+$",
+                  "maxLength": 255,
+                  "description": "Source key of the catalogue track."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "artists": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import hashlib
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from types import TracebackType
 from typing import Final, Self, final
 from uuid import UUID, uuid4
@@ -12,13 +12,22 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.infra.db import SqlUnitOfWork
-from app.infra.models import AccountRow, AvatarRow, ChannelListRow, PlayRow, SavedTrackRow
+from app.infra.models import (
+    AccountRow,
+    AvatarRow,
+    ChannelListRow,
+    PlayRow,
+    SavedTrackRow,
+    ScheduleDayRow,
+)
 from app.services.accounts import AVATAR_POSITIONS, Account, Avatar, SavedTrack
 from app.services.channels import Channel
 from app.services.radio import Play, TrackTags
+from app.services.schedule import Airing, Day
 
 # The JSON columns hold service types as they are.
 CHANNELS: Final[TypeAdapter[tuple[Channel, ...]]] = TypeAdapter(tuple[Channel, ...])
+AIRINGS: Final[TypeAdapter[tuple[Airing, ...]]] = TypeAdapter(tuple[Airing, ...])
 
 
 def to_play(row: PlayRow) -> Play:
@@ -283,6 +292,52 @@ class SqlChannelListRepository:
 
 
 @final
+class SqlDayRepository:
+    """The days of the schedule in Postgres; implements `DayRepository`."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def replace(self, day: Day) -> bool:
+        """Store a day; False when the stored version is as high or higher."""
+        values = {
+            "version": day.version,
+            "airings": AIRINGS.dump_python(day.airings, mode="json"),
+            "received_at": func.now(),
+        }
+        statement = (
+            insert(ScheduleDayRow)
+            .values(channel_id=day.channel_id, date=day.date, **values)
+            .on_conflict_do_update(
+                index_elements=[ScheduleDayRow.channel_id, ScheduleDayRow.date],
+                set_=values,
+                where=ScheduleDayRow.version < day.version,
+            )
+            .returning(ScheduleDayRow.channel_id)
+        )
+        return await self._session.scalar(statement) is not None
+
+    async def airings(self, channel_id: int, since: date) -> Sequence[Airing]:
+        """Return the airings of a channel from a day on, in order."""
+        query = (
+            select(ScheduleDayRow.airings)
+            .where(ScheduleDayRow.channel_id == channel_id, ScheduleDayRow.date >= since)
+            .order_by(ScheduleDayRow.date)
+        )
+        days = await self._session.scalars(query)
+        return [airing for day in days for airing in AIRINGS.validate_python(day)]
+
+    async def delete_before(self, day: date) -> int:
+        """Delete the days before one."""
+        statement = (
+            delete(ScheduleDayRow)
+            .where(ScheduleDayRow.date < day)
+            .returning(ScheduleDayRow.channel_id)
+        )
+        return len((await self._session.scalars(statement)).all())
+
+
+@final
 class SqlRepositories:
     """One transaction with the repositories on its session; implements the service units."""
 
@@ -303,6 +358,11 @@ class SqlRepositories:
     def channel_list(self) -> SqlChannelListRepository:
         """The channel list of this transaction."""
         return SqlChannelListRepository(self._unit.session)
+
+    @property
+    def days(self) -> SqlDayRepository:
+        """The schedule of this transaction."""
+        return SqlDayRepository(self._unit.session)
 
     async def __aenter__(self) -> Self:
         await self._unit.__aenter__()

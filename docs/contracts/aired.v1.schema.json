@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One track that went on air",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "channel_id",
+    "started_at",
+    "airing_id",
+    "track_key",
+    "title",
+    "artist"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1,
+      "description": "Contract version."
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Stable for retries of the same play."
+    },
+    "channel_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, RFC 3339 with a Z suffix."
+    },
+    "airing_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "track_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 255
+    },
+    "title": {
+      "type": "string"
+    },
+    "artist": {
+      "type": "string"
+    }
+  }
+}

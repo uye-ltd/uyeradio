@@ -1,8 +1,9 @@
 #!/bin/sh
-# Generates short demo tracks and a playlist for every channel. Needs ffmpeg.
+# Generates short demo tracks and a playlist for every channel, and four files of half an hour in
+# MUSIC_DIR/demo that stand in for the tracks of the schedule. Needs ffmpeg.
 # Usage: demo-music.sh CHANNELS_JSON MUSIC_DIR PLAYLISTS_DIR
 # Playlists use /music, the path of MUSIC_DIR in the containers. Existing tracks are kept.
-# DEMO_SECONDS is the length of new tracks, 60 by default.
+# DEMO_SECONDS is the length of new tracks of the channels, 60 by default.
 set -eu
 
 channels_file=$1
@@ -47,4 +48,16 @@ for slug in $slugs; do
   fi
   printf "/music/$slug/%s.mp3\n" 01 02 03 >"$playlists_dir/$slug.m3u8"
   base=$((base + 55))
+done
+
+mkdir -p "$music_dir/demo"
+base=220
+for name in 01 02 03 04; do
+  if [ ! -f "$music_dir/demo/$name.mp3" ]; then
+    make_track "$work_dir/loop.mp3" "$base" "" "Demo $name" "Demo Artist" "" "" ""
+    ffmpeg -nostdin -v error -y -stream_loop -1 -i "$work_dir/loop.mp3" -t 1800 -c copy -id3v2_version 3 \
+      "$work_dir/track.mp3"
+    mv "$work_dir/track.mp3" "$music_dir/demo/$name.mp3"
+  fi
+  base=$((base + 44))
 done

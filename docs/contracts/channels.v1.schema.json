@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Full channel list",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "channels"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1,
+      "description": "Contract version."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Grows with every snapshot; a receiver applies only a higher version."
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "slug",
+          "color",
+          "crossfade",
+          "tags"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$",
+            "maxLength": 64
+          },
+          "color": {
+            "enum": [
+              "blue",
+              "red"
+            ]
+          },
+          "crossfade": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

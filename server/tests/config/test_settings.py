@@ -137,3 +137,11 @@ def test_startup_errors_do_not_print_values() -> None:
 
     assert "input_value" not in str(error.value)
     assert "demo" not in str(error.value)
+
+
+def test_demo_audio_must_be_inside_the_music() -> None:
+    inside = Path("/music/demo")
+    assert Settings(demo_audio_dir=inside).demo_audio_dir == inside
+
+    with pytest.raises(ValueError, match="UYERADIO_DEMO_AUDIO_DIR"):
+        Settings(demo_audio_dir=Path("/srv/demo"))

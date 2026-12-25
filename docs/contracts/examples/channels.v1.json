@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "version": 1,
+  "channels": [
+    {
+      "id": 1,
+      "slug": "traumprinz",
+      "color": "blue",
+      "crossfade": true,
+      "tags": [
+        "lost house"
+      ]
+    },
+    {
+      "id": 2,
+      "slug": "yurets",
+      "color": "red",
+      "crossfade": false,
+      "tags": [
+        "best of"
+      ]
+    }
+  ]
+}

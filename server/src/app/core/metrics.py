@@ -45,4 +45,9 @@ PLAYLIST_BUILT: Final[Gauge] = Gauge(
     "Whether the latest build of the channel's playlist succeeded",
     ["channel"],
 )
+SCHEDULE_END: Final[Gauge] = Gauge(
+    "app_channel_schedule_end_timestamp_seconds",
+    "Unix time at which the channel's known schedule ends; 0 without one",
+    ["channel"],
+)
 SSE_CONNECTIONS: Final[Gauge] = Gauge("app_sse_connections", "Open event streams")

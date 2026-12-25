@@ -26,7 +26,7 @@ Channels with `crossfade` mix the last 10 seconds of a track with the start of t
 
 ## Schedule
 
-`<slug>.schedule.json` holds the airings of a channel, planned in uyecast. Without the file the channel plays only its playlist. Replace it atomically; it is checked every 5 seconds. An invalid file is logged and the last valid schedule stays; after a restart there is none until the file is valid.
+`<slug>.schedule.json` holds the airings of a channel, planned in uyecast and written by `server`: all it knows, from those that ended an hour ago on, so the change of date needs nothing. Without the file the channel plays only its playlist. Replace it atomically; it is checked every 5 seconds. An invalid file is logged and the last valid schedule stays; after a restart there is none until the file is valid.
 
 ```json
 {"airings": [{

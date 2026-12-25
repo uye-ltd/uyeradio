@@ -118,6 +118,8 @@ services:
       UYERADIO_ALLOWED_HOSTS: ${UYERADIO_ALLOWED_HOSTS:-["localhost","127.0.0.1","server"]}
       UYERADIO_ICECAST_STATUS_URL: http://icecast:8000/status-json.xsl
       UYERADIO_PLAYLIST_RULES_FILE: /etc/uyeradio/playlist-rules.json
+      # Stand-ins for the tracks of the schedule, until these have files of their own.
+      UYERADIO_DEMO_AUDIO_DIR: ${UYERADIO_DEMO_AUDIO_DIR:-/music/demo}
     volumes:
       - ./channels/channels.json:/etc/uyeradio/channels.json:ro
       - ${UYERADIO_PLAYLIST_RULES:-./scripts/playlist-rules${UYERADIO_MUSIC:+-own}.json}:/etc/uyeradio/playlist-rules.json:ro

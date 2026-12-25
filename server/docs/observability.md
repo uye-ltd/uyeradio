@@ -15,6 +15,7 @@ Each HTTP request receives a UUID `X-Request-ID`. A valid incoming UUID is prese
 | `app_channel_listeners` | Listeners of the mount, by `channel` |
 | `app_channel_track_age_seconds` | Age of the latest track, by `channel`; it keeps growing while the channel is silent |
 | `app_channel_playlist_built` | 1 when the server's latest build of the channel's playlist succeeded, 0 when it failed or the rules file is unreadable, by `channel` |
+| `app_channel_schedule_end_timestamp_seconds` | Unix time at which the known schedule of the channel ends, 0 without one, by `channel`; airings without audio do not count |
 | `app_sse_connections` | Open event streams |
 
 The Prometheus client also exposes its default Python and process metrics. `/metrics` runs the same database probe as `/ready` before exporting. Avoid raw paths, IDs, query text, or user data in labels. `/metrics` shares the application port: the client nginx does not proxy it, and it must stay off the public network. It is the only path that answers under any host name, because it is scraped by container IP. The container runs one worker, avoiding Prometheus multiprocess setup.

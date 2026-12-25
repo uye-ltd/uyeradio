@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import final
+from typing import Final, final
 
 import structlog
 
@@ -15,6 +15,7 @@ from app.core.metrics import (
     CHANNEL_UP,
     ICECAST_UP,
     PLAYLIST_BUILT,
+    SCHEDULE_END,
     SSE_CONNECTIONS,
 )
 from app.infra.avatars import AvatarLibrary
@@ -28,10 +29,13 @@ from app.infra.playout import PlaylistsDirectory
 from app.infra.repositories import SqlRepositories
 from app.infra.scheduler import Job, Scheduler, utc_now
 from app.infra.signals import on_shutdown_signal
+from app.infra.track_files import DemoTracks
 from app.services.accounts import Accounts
 from app.services.broadcast import Broadcast
 from app.services.identity import IdentityVerifier
 from app.services.radio import Radio
+
+PLAYOUT_REFRESH_SECONDS: Final[float] = 300.0
 
 logger = structlog.get_logger()
 
@@ -59,6 +63,9 @@ async def refresh_metrics(container: AppContainer) -> None:
     """Bring the gauges up to date before a scrape."""
     radio = container.radio
     SSE_CONNECTIONS.set(radio.listeners)
+    SCHEDULE_END.clear()
+    for slug, end in container.broadcast.schedule_ends.items():
+        SCHEDULE_END.labels(channel=slug).set(end)
 
     if container.icecast is not None:
         mounts = await container.icecast.mounts()
@@ -81,14 +88,14 @@ async def refresh_metrics(container: AppContainer) -> None:
                 CHANNEL_TRACK_AGE.labels(channel=state.channel.slug).set(age)
 
 
-def jobs(settings: Settings, radio: Radio) -> list[Job]:
+def jobs(settings: Settings, radio: Radio, broadcast: Broadcast) -> list[Job]:
     """Return the jobs of the daily run."""
     retention = timedelta(days=settings.play_retention_days)
 
     async def cleanup() -> None:
         await radio.cleanup(utc_now(), retention)
 
-    scheduled = [Job("cleanup", cleanup)]
+    scheduled = [Job("cleanup", cleanup), Job("schedule_cleanup", broadcast.cleanup)]
     rules = settings.playlist_rules_file
     if rules is not None:
 
@@ -120,6 +127,13 @@ async def update_playout(broadcast: Broadcast) -> None:
         logger.exception("playout_not_updated")
 
 
+async def keep_playout_fresh(broadcast: Broadcast) -> None:
+    """Refresh now and then: for failed writes, changed audio files, and airings that ended."""
+    while True:
+        await asyncio.sleep(PLAYOUT_REFRESH_SECONDS)
+        await update_playout(broadcast)
+
+
 async def cancel(task: asyncio.Task[None]) -> None:
     """Stop a background task and wait for it."""
     task.cancel()
@@ -144,7 +158,13 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
 
         covers = FileCoverStore(settings.data_dir / "covers")
         radio = Radio(channels, unit_of_work, MusicDirectory(settings.music_dir), covers)
-        broadcast = Broadcast(radio, unit_of_work, PlaylistsDirectory(settings.playlists_dir))
+        broadcast = Broadcast(
+            radio,
+            unit_of_work,
+            PlaylistsDirectory(settings.playlists_dir),
+            DemoTracks(settings.demo_audio_dir),
+            utc_now,
+        )
         await update_playout(broadcast)
         accounts = Accounts(unit_of_work, AvatarLibrary(settings.data_dir / "avatars" / "library"))
 
@@ -156,13 +176,16 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
             icecast = await stack.enter_async_context(open_icecast(settings.icecast_status_url))
 
         if settings.schedule.enabled:
-            scheduler = Scheduler(jobs(settings, radio), daily_at=settings.schedule.daily_at)
+            scheduler = Scheduler(
+                jobs(settings, radio, broadcast), daily_at=settings.schedule.daily_at
+            )
             stack.push_async_callback(scheduler.aclose)
             scheduler.start()
 
         # A fresh context, as for the scheduler.
-        watching = asyncio.create_task(radio.watch(), name="silence", context=contextvars.Context())
-        stack.push_async_callback(cancel, watching)
+        for name, work in (("silence", radio.watch()), ("playout", keep_playout_fresh(broadcast))):
+            task = asyncio.create_task(work, name=name, context=contextvars.Context())
+            stack.push_async_callback(cancel, task)
 
         with on_shutdown_signal(radio.close):
             try:
