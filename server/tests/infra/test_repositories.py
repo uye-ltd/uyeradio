@@ -7,6 +7,7 @@ import pytest
 
 from app.infra.db import Database
 from app.infra.repositories import SqlRepositories
+from app.services.channels import Channel
 from tests.fakes import play
 
 type Units = Callable[[], SqlRepositories]
@@ -121,3 +122,29 @@ async def test_a_library_holds_each_track_once(units: Units) -> None:
         assert [t.title for t in await uow.accounts.tracks(alice.id)] == ["first"]
         assert len(await uow.accounts.tracks(bob.id)) == 1
     assert [t.title for t in tracks] == ["second", "first"]
+
+
+async def test_only_a_newer_channel_list_replaces_the_stored_one(units: Units) -> None:
+    first = Channel(1, "one", "blue", crossfade=True, tags=("a", "тег"))
+    second = Channel(2, "two", "red", crossfade=False, tags=())
+
+    async def replace_list(version: int, *channels: Channel) -> bool:
+        async with units() as uow:
+            stored = await uow.channel_list.replace(version, channels)
+            await uow.commit()
+        return stored
+
+    async with units() as uow:
+        assert await uow.channel_list.get() is None
+    results = [
+        await replace_list(2, first),
+        await replace_list(1, second),
+        await replace_list(2, second),
+    ]
+    async with units() as uow:
+        assert await uow.channel_list.get() == (first,)
+    results.append(await replace_list(3, second, first))
+
+    async with units() as uow:
+        assert await uow.channel_list.get() == (second, first)
+    assert results == [True, False, False, True]

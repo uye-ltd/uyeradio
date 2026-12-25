@@ -278,7 +278,7 @@ exhaustive = true
 name = "Service modules layers"
 type = "layers"
 containers = ["app.services"]
-layers = ["accounts", "identity | radio", "channels | events | unit_of_work | errors"]
+layers = ["accounts | broadcast", "identity | radio", "channels | events | unit_of_work | errors"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -307,7 +307,8 @@ name = "Infrastructure modules layers"
 type = "layers"
 containers = ["app.infra"]
 layers = [
-    "channels | icecast | keycloak | playlists | scheduler | signals",
+    "playlists | playout",
+    "channels | icecast | keycloak | scheduler | signals",
     "avatars | covers | repositories",
     "db | images",
     "models",

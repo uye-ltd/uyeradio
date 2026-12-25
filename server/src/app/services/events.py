@@ -69,8 +69,12 @@ class Broadcaster[T]:
                 subscription.close()
 
     def close(self) -> None:
-        """End every stream."""
+        """End every stream, also those still to come."""
         self._closed = True
+        self.disconnect()
+
+    def disconnect(self) -> None:
+        """End the open streams; listeners may subscribe again."""
         for subscription in self._subscriptions:
             subscription.close()
         self._subscriptions.clear()

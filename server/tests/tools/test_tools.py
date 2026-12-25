@@ -16,7 +16,7 @@ def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         "CHANNELS_FILE": "channels.json",
     }.items():
         monkeypatch.setenv(f"UYERADIO_{name}", str(tmp_path / value))
-    channel = {"id": 1, "slug": "one", "color": "red", "tags": []}
+    channel = {"id": 1, "slug": "one", "color": "red", "crossfade": True, "tags": []}
     (tmp_path / "channels.json").write_text(json.dumps({"channels": [channel]}))
     return tmp_path
 
@@ -33,6 +33,13 @@ def test_playlists_are_built_from_the_rules(
     build_playlists.main([])
 
     assert (environment / "playlists" / "one.m3u8").is_file()
+
+    # The list from uyecast replaces the default one.
+    (environment / "playlists" / "channels.json").write_text(
+        (environment / "channels.json").read_text().replace("one", "two")
+    )
+    with pytest.raises(SystemExit, match="not built: one"):
+        build_playlists.main([])
 
 
 def test_a_failed_channel_fails_the_build(

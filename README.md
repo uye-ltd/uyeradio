@@ -7,11 +7,11 @@ Internet radio of uye.
 | [server/](server/) | FastAPI service, package `app` |
 | [client/](client/) | React single-page application with its nginx image |
 | [stream/](stream/) | Icecast and Liquidsoap images |
-| [channels/](channels/) | The channel list |
+| [channels/](channels/) | The default channel list |
 
 ## Architecture
 
-Liquidsoap plays the channels of [channels.json](channels/channels.json) to Icecast and reports each track to the server, which sends it to the browsers as server-sent events. The client's nginx serves the pages and passes the streams and the public API through; signing in goes through uye-gate and Keycloak. See [docs/deployment.md](docs/deployment.md) and the [contract between the parts](docs/agents/streaming.md).
+Liquidsoap plays the channels, by default those of [channels.json](channels/channels.json), to Icecast and reports each track to the server, which sends it to the browsers as server-sent events. The client's nginx serves the pages and passes the streams and the public API through; signing in goes through uye-gate and Keycloak. See [docs/deployment.md](docs/deployment.md) and the [contract between the parts](docs/agents/streaming.md).
 
 ## Local development
 

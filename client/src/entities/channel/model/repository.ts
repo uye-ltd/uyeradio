@@ -4,8 +4,9 @@ import type { Channel } from './channel';
 export interface ChannelRepository {
   list(): Promise<readonly Channel[]>;
   /**
-   * Calls `onChange` with a channel's state on every connection and track change, reconnecting by
-   * itself, until the returned function is called.
+   * Calls `onList` with the ids of all channels in order on every connection, and `onChange` with a
+   * channel's state after that and on every track change, reconnecting by itself, until the
+   * returned function is called.
    */
-  watch(onChange: (channel: Channel) => void): () => void;
+  watch(onList: (ids: readonly number[]) => void, onChange: (channel: Channel) => void): () => void;
 }

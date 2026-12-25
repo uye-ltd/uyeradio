@@ -12,15 +12,14 @@ export type EventSourceFactory = (url: string) => EventSourceLike;
 const CLOSED = 2;
 
 /**
- * Listens to the `name` events of a server-sent event stream. `EventSource` reconnects by itself
+ * Passes the data of server-sent events to the listener of their name. `EventSource` reconnects by itself
  * after a broken connection; one that it closed for good, such as after an error status, is
  * replaced with backoff.
  */
 export function watchEvents(
   create: EventSourceFactory,
   url: string,
-  name: string,
-  onData: (data: string) => void,
+  listeners: Readonly<Record<string, (data: string) => void>>,
 ): () => void {
   let source: EventSourceLike;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -32,9 +31,11 @@ export function watchEvents(
     source.addEventListener('open', () => {
       attempt = 0;
     });
-    source.addEventListener(name, (event) => {
-      onData(String((event as MessageEvent).data));
-    });
+    for (const [name, onData] of Object.entries(listeners)) {
+      source.addEventListener(name, (event) => {
+        onData(String((event as MessageEvent).data));
+      });
+    }
     source.addEventListener('error', () => {
       if (!stopped && source.readyState === CLOSED && timer === undefined) {
         timer = setTimeout(() => {

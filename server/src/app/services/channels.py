@@ -1,7 +1,7 @@
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final, Literal, final
+from typing import Final, Literal, Protocol, final
 
 SLUG_PATTERN: Final[re.Pattern[str]] = re.compile(r"[a-z0-9-]+")
 
@@ -16,7 +16,23 @@ class Channel:
     id: int
     slug: str
     color: Color
+
+    # Whether its tracks are mixed into each other.
+    crossfade: bool
+
     tags: tuple[str, ...]
+
+
+class ChannelListRepository(Protocol):
+    """The channel list received from uyecast."""
+
+    async def get(self) -> Sequence[Channel] | None:
+        """Return the stored list; None before the first one."""
+        ...
+
+    async def replace(self, version: int, channels: Sequence[Channel]) -> bool:
+        """Store a list; False when the stored version is as high or higher."""
+        ...
 
 
 def parse_channels(document: object) -> tuple[Channel, ...]:
@@ -41,6 +57,9 @@ def parse_channel(entry: object) -> Channel:
         raise ValueError("A channel slug may hold a-z, 0-9 and dashes")
     if color not in ("blue", "red"):
         raise ValueError(f"Channel {slug}: color must be blue or red")
+    crossfade = entry.get("crossfade")
+    if not isinstance(crossfade, bool):
+        raise ValueError(f"Channel {slug}: crossfade must be true or false")
     if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
         raise ValueError(f"Channel {slug}: tags must be a list of strings")
-    return Channel(id=number, slug=slug, color=color, tags=tuple(tags))
+    return Channel(id=number, slug=slug, color=color, crossfade=crossfade, tags=tuple(tags))

@@ -103,7 +103,7 @@ async def test_a_refused_cover_is_decoded_once(
     monkeypatch.setattr(covers, "read_picture", spy)
     track = write_mp3(tmp_path / "a.mp3", (3, picture((MAX_SIDE + 1, 1))))
     plays = FakeStore()
-    channel = Channel(1, "one", "red", ())
+    channel = Channel(1, "one", "red", crossfade=False, tags=())
     radio = Radio([channel], plays.unit_of_work, MusicDirectory(tmp_path), store)
     report = TrackReport("one", str(track), datetime.now(UTC), TrackTags(title="kept"))
 

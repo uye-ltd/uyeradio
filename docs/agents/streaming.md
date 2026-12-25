@@ -4,7 +4,11 @@ The boundary between `stream/`, `server/` and `client/`. Change all sides in one
 
 ## Channels
 
-`channels/channels.json` is the only channel list. `server` and `liquidsoap` mount it read-only; the client gets channels from the API. `id` is a positive integer used in page URLs, `slug` (`^[a-z0-9-]+$`) names the Icecast mount and the playlist, `color` is `blue` or `red`.
+The channel list belongs to `server`: the one received from uyecast, stored in Postgres, or until then the default, `channels/channels.json`. `server` writes the list in force to `<playlists dir>/channels.json`, in the format of the default. `liquidsoap` plays that file; while it is missing or unusable at start, the default. Both mount the default read-only at `/etc/uyeradio/channels.json`. The client gets channels from the API. `id` is a positive integer used in page URLs, `slug` (`^[a-z0-9-]+$`) names the Icecast mount and the playlist, `color` is `blue` or `red`.
+
+Liquidsoap checks the generated list every 5 seconds. When a slug or a `crossfade` differs from what it plays, it restarts itself inside the container, whatever the restart policy: all channels are silent for a few seconds, then a schedule goes on where its clock says. Other changes, an unreadable file and an empty list change nothing.
+
+A channel that is not in the list no longer exists: no mount, no page, and its reports get `404`. Its plays, schedule and playlist stay until the usual cleanup, so a channel that returns has them again; saved tracks stay for good. A renamed channel (same `id`) needs a playlist rule under its new slug. A channel without a playlist plays the fallback outside its schedule.
 
 | What | Where |
 | --- | --- |
@@ -80,11 +84,11 @@ Both images run as uid 10001 with a read-only root filesystem and a tmpfs on `/t
 | `UYERADIO_TRACK_WEBHOOK_URL` | liquidsoap | Default `http://server:8020/internal/tracks` |
 | `UYERADIO_ICECAST_HOST`, `UYERADIO_ICECAST_PORT` | liquidsoap | Default `icecast`, `8000` |
 
-Liquidsoap reads `/etc/uyeradio/channels.json`, `/music` and `/playlists`. Restart it after a change of the channel list. It is healthy while every channel is connected to Icecast.
+Liquidsoap reads `/etc/uyeradio/channels.json`, `/music` and `/playlists`. It is healthy while every channel is connected to Icecast.
 
 `GET http://icecast:8000/status-json.xsl` needs no password and returns `icestats.source`: one object per live mount with `listenurl` and `listeners`. The key is missing without mounts and holds an object instead of a list for a single mount. The client nginx must proxy only `/stream/<slug>`: the status page and `/admin/` stay internal.
 
-`stream/test_stream.py` tests both images together (Docker, ffmpeg, Python 3.14+; about 105 seconds). `scripts/demo-music.sh` generates demo tracks and playlists.
+`stream/test_stream.py` tests both images together (Docker, ffmpeg, Python 3.14+; about 160 seconds). `scripts/demo-music.sh` generates demo tracks and playlists.
 
 ## Public API
 
@@ -104,7 +108,7 @@ No login. nginx sends these paths straight to `server`, bypassing uye-gate.
 
 `current` is null until the first report, and again once no report has come for 90 seconds (three missed repeats): the channel is silent. A silent channel keeps its covers, and the next repeat brings `current` back without a new play. After a restart the server shows the last stored track for the same 90 seconds. `covers` has up to three URLs, newest first: the latest track, then the two before it. The file path is never sent to clients.
 
-`GET /api/v1/public/events` is `text/event-stream`. On connect it sends one `channel` event per channel, then one on every track change and when a channel falls silent (within 5 seconds) or comes back. `data` is one channel object as above; `id` is not used, a reconnect gets the full state again. A comment line is sent every 15 seconds.
+`GET /api/v1/public/events` is `text/event-stream`. On connect it sends a `channels` event, whose `data` is a list of all channel ids in order, and one `channel` event per channel, then one on every track change and when a channel falls silent (within 5 seconds) or comes back. `data` of `channel` is one channel object as above; `id` is not used, a reconnect gets the full state again. When the channel list changes, the server ends every stream. A comment line is sent every 15 seconds.
 
 `GET /api/v1/public/covers/{hash}.webp`: `Cache-Control: public, max-age=31536000, immutable`.
 

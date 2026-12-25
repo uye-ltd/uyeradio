@@ -485,7 +485,7 @@ export type PublicEventsError = PublicEventsErrors[keyof PublicEventsErrors];
 
 export type PublicEventsResponses = {
   /**
-   * `channel` events whose data is a ChannelOut object
+   * A `channels` event with the ids of all channels in order, then `channel` events whose data is a ChannelOut object
    */
   200: string;
 };

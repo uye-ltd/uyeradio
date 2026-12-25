@@ -127,11 +127,12 @@ def restore_logging() -> Iterator[None]:
 
 
 @pytest.fixture
-def settings(database_settings: DatabaseSettings) -> Settings:
+def settings(database_settings: DatabaseSettings, tmp_path: Path) -> Settings:
     """Provide settings for an isolated test application, without the daily jobs."""
     return Settings(
         environment="test",
         database=database_settings,
+        playlists_dir=tmp_path / "playlists",
         # A test that closes the database would strand the connection of a job.
         schedule=ScheduleSettings(enabled=False),
     )

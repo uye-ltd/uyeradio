@@ -10,6 +10,7 @@ from typing import Self
 from uuid import UUID, uuid4
 
 from app.services.accounts import Account, Avatar, InvalidImageError, SavedTrack
+from app.services.channels import Channel
 from app.services.radio import Play, TrackTags
 
 
@@ -33,6 +34,7 @@ class FakeStore:
     accounts: dict[str, Account] = field(default_factory=dict)
     avatars: dict[UUID, dict[int, bytes]] = field(default_factory=dict)
     tracks: dict[UUID, list[tuple[str, SavedTrack]]] = field(default_factory=dict)
+    channels: tuple[int, Sequence[Channel]] | None = None
     commits: int = 0
 
     def unit_of_work(self) -> FakeUnitOfWork:
@@ -67,6 +69,20 @@ class FakePlays:
 
     async def covers(self) -> set[str]:
         return {p.cover for p in self.store.plays}
+
+
+class FakeChannelList:
+    def __init__(self, store: FakeStore) -> None:
+        self.store = store
+
+    async def get(self) -> Sequence[Channel] | None:
+        return None if self.store.channels is None else self.store.channels[1]
+
+    async def replace(self, version: int, channels: Sequence[Channel]) -> bool:
+        if self.store.channels is not None and self.store.channels[0] >= version:
+            return False
+        self.store.channels = (version, channels)
+        return True
 
 
 class FakeAccounts:
@@ -153,6 +169,7 @@ class FakeUnitOfWork:
     def __init__(self, store: FakeStore) -> None:
         self.plays = FakePlays(store)
         self.accounts = FakeAccounts(store)
+        self.channel_list = FakeChannelList(store)
         self.store = store
 
     async def __aenter__(self) -> Self:

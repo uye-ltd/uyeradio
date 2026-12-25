@@ -198,6 +198,7 @@ async def test_events_send_the_state_then_changes_until_shutdown(
         assert state is not None
         radio = state["container"].radio
         task = asyncio.create_task(application(scope(dict(state)), stream.receive, stream.send))
+        assert await stream.chunk() == "event: channels\ndata: [1, 2]\n\n"
         initial = [await stream.chunk(), await stream.chunk()]
         assert await stream.chunk() == ": keep-alive\n\n"
         assert radio.listeners == 1
@@ -220,8 +221,8 @@ async def test_events_announce_a_new_track_and_free_a_gone_client(
         assert state is not None
         radio = state["container"].radio
         task = asyncio.create_task(application(scope(dict(state)), stream.receive, stream.send))
-        await stream.chunk()
-        await stream.chunk()
+        for _ in range(3):
+            await stream.chunk()
 
         headers = {"Authorization": f"Bearer {SECRET}"}
         body = {

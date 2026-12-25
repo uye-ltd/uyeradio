@@ -14,8 +14,8 @@ from tests.media import picture, write_mp3
 SECRET: Final[str] = "stream-secret"
 CHANNELS: Final[Mapping[str, object]] = {
     "channels": [
-        {"id": 1, "slug": "traumprinz", "color": "blue", "tags": ["a"]},
-        {"id": 2, "slug": "yurets", "color": "red", "tags": ["b"]},
+        {"id": 1, "slug": "traumprinz", "color": "blue", "crossfade": True, "tags": ["a"]},
+        {"id": 2, "slug": "yurets", "color": "red", "crossfade": False, "tags": ["b"]},
     ]
 }
 

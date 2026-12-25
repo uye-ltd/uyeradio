@@ -21,10 +21,24 @@ export function useChannelFeed(): void {
     if (!loaded) {
       return undefined;
     }
-    return repository.watch((changed) => {
+    let order: readonly number[] = [];
+    const update = (change: (channels: readonly Channel[]) => readonly Channel[]): void => {
       queryClient.setQueryData<readonly Channel[]>(channelKeys.list(), (channels) =>
-        channels?.map((channel) => (channel.id === changed.id ? changed : channel)),
+        channels === undefined ? undefined : change(channels),
       );
-    });
+    };
+    return repository.watch(
+      (ids) => {
+        order = ids;
+        update((channels) => channels.filter((channel) => ids.includes(channel.id)));
+      },
+      (changed) => {
+        update((channels) =>
+          channels.some((channel) => channel.id === changed.id)
+            ? channels.map((channel) => (channel.id === changed.id ? changed : channel))
+            : [...channels, changed].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)),
+        );
+      },
+    );
   }, [repository, queryClient, loaded]);
 }

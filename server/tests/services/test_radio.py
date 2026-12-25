@@ -18,8 +18,8 @@ from app.services.radio import (
 )
 from tests.fakes import FakeCovers, FakeLibrary, FakeStore
 
-BLUE = Channel(1, "blue", "blue", ("a",))
-RED = Channel(2, "red", "red", ())
+BLUE = Channel(1, "blue", "blue", crossfade=True, tags=("a",))
+RED = Channel(2, "red", "red", crossfade=False, tags=())
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -243,3 +243,42 @@ async def test_cleanup_forgets_old_plays_and_prunes_covers(
 
     assert result == (1, 1)
     assert covers.pruned == [{store.plays[0].cover}]
+
+
+async def test_a_new_channel_list_ends_the_streams_and_is_served(
+    radio: Radio, store: FakeStore
+) -> None:
+    green = Channel(3, "green", "blue", crossfade=False, tags=())
+    await radio.report(report())
+    await radio.report(report(channel="red"))
+
+    async with radio.listen() as (_, subscription):
+        radio.set_channels([BLUE, RED])
+        assert radio.listeners == 1
+
+        radio.set_channels([green, BLUE])
+        assert await asyncio.wait_for(subscription.get(), 1) is None
+
+    async with radio.listen() as (states, subscription):
+        await radio.report(report("/music/b.mp3", channel="green"))
+        change = await asyncio.wait_for(subscription.get(), 1)
+
+    assert [(s.channel.slug, s.current is not None) for s in states] == [
+        ("green", False),
+        ("blue", True),
+    ]
+    assert change is not None
+    assert change.channel == green
+    with pytest.raises(UnknownChannelError):
+        await radio.report(report(channel="red"))
+
+
+async def test_a_channel_that_returns_is_silent_until_it_reports(radio: Radio) -> None:
+    await radio.report(report(channel="red"))
+    radio.set_channels([BLUE])
+    radio.set_channels([BLUE, RED])
+
+    _, red = await radio.states()
+
+    assert red.current is None
+    assert len(red.plays) == 1

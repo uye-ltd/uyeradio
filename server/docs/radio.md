@@ -7,11 +7,15 @@ The contract with `stream/` and `client/` is [docs/agents/streaming.md](../../do
 | Setting | Image default | Access | Contents |
 | --- | --- | --- | --- |
 | `UYERADIO_MUSIC_DIR` | `/music` | read | The music, at the same path as in liquidsoap |
-| `UYERADIO_PLAYLISTS_DIR` | `/playlists` | write | Generated `<slug>.m3u8` files |
+| `UYERADIO_PLAYLISTS_DIR` | `/playlists` | write | What liquidsoap reads: generated `<slug>.m3u8` files and `channels.json` |
 | `UYERADIO_DATA_DIR` | `/data` | write | `covers/` and `avatars/library/` |
-| `UYERADIO_CHANNELS_FILE` | `/etc/uyeradio/channels.json` | read | The channel list |
+| `UYERADIO_CHANNELS_FILE` | `/etc/uyeradio/channels.json` | read | The default channel list |
 
 The container runs as uid 10001. Accounts, their avatars, saved tracks and plays are in Postgres. Covers are recreated by new plays and the library by the import below, so only Postgres needs a backup.
+
+## Channel list
+
+`Broadcast` (`app/services/broadcast.py`) takes the list from the table `channel_list`, else the default file, gives it to `Radio` and writes it for liquidsoap. A list is stored only when its version is higher than the stored one. The files are written again at start and after every message; a failure is logged as `playout_not_updated` and liquidsoap goes on with the files it has.
 
 ## Playlist rules
 

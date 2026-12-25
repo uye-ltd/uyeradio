@@ -8,15 +8,21 @@ from app.infra.channels import load_channels
 from app.services.channels import parse_channels
 
 SHIPPED: Final[Path] = Path(__file__).parents[3] / "channels" / "channels.json"
-VALID: Final[dict[str, object]] = {"id": 1, "slug": "one", "color": "blue", "tags": ["a"]}
+VALID: Final[dict[str, object]] = {
+    "id": 1,
+    "slug": "one",
+    "color": "blue",
+    "crossfade": False,
+    "tags": ["a"],
+}
 
 
 def test_the_shipped_list_is_valid() -> None:
     channels = load_channels(SHIPPED, required=True)
 
-    assert [(c.id, c.slug, c.color) for c in channels] == [
-        (1, "traumprinz", "blue"),
-        (2, "yurets", "red"),
+    assert [(c.id, c.slug, c.color, c.crossfade) for c in channels] == [
+        (1, "traumprinz", "blue", True),
+        (2, "yurets", "red", False),
     ]
 
 
@@ -31,6 +37,7 @@ def test_the_shipped_list_is_valid() -> None:
         {"channels": [VALID | {"slug": "One Two"}]},
         {"channels": [VALID | {"color": "green"}]},
         {"channels": [VALID | {"tags": "a"}]},
+        {"channels": [VALID | {"crossfade": "no"}]},
         {"channels": [VALID, VALID]},
     ],
 )

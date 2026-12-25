@@ -53,6 +53,25 @@ describe('station', () => {
     expect(screen.getByRole('button', { name: 'play' })).toBeVisible();
   });
 
+  it('follows a change of the channel list', async () => {
+    const { backend, events } = renderApp('/channel/2');
+    expect(await screen.findByRole('heading', { name: 'Channel 2' })).toBeVisible();
+    await waitFor(() => {
+      expect(events).toHaveLength(1);
+    });
+    const [first] = backend.channels();
+
+    act(() => {
+      events[0]!.emit('channels', '[3,1]');
+      events[0]!.emit('channel', JSON.stringify({ ...first, id: 3, slug: 'three' }));
+    });
+
+    const navigation = await screen.findByRole('navigation', { name: 'Channels' });
+    expect(navigation).toHaveTextContent(/CHANNEL 3.*CHANNEL 1/);
+    expect(navigation).not.toHaveTextContent('CHANNEL 2');
+    expect(screen.queryByRole('heading', { name: 'Channel 2' })).toBeNull();
+  });
+
   it('offers a visitor the gateway with a way back and no save', async () => {
     renderApp('/channel/2');
 

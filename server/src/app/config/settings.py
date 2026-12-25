@@ -135,7 +135,7 @@ class Settings(BaseSettings):
     )
     playlists_dir: Path = Field(
         default=Path("/playlists"),
-        description="Directory of the generated <slug>.m3u8 playlists",
+        description="Directory of the generated files that liquidsoap reads",
     )
     data_dir: Path = Field(
         default=Path("data"),
@@ -143,7 +143,7 @@ class Settings(BaseSettings):
     )
     channels_file: Path = Field(
         default=Path("../channels/channels.json"),
-        description="Channel list; required in production",
+        description="Default channel list, until uyecast sends one; required in production",
     )
     playlist_rules_file: Path | None = Field(
         default=None,

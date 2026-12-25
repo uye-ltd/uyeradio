@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { apiSchemas, publicChannels } from '@/shared/api';
 import type { ApiClient, ChannelOut } from '@/shared/api';
 import type { Logger } from '@/shared/lib/logger';
@@ -37,18 +39,28 @@ export function createHttpChannelRepository(
       const { data } = await publicChannels({ client, throwOnError: true });
       return data.channels.map(toChannel);
     },
-    watch: (onChange) =>
-      watchEvents(
-        createEventSource,
-        `${client.getConfig().baseUrl ?? ''}/api/v1/public/events`,
-        'channel',
-        (data) => {
+    watch: (onList, onChange) => {
+      const tolerant =
+        (handle: (data: unknown) => void) =>
+        (data: string): void => {
           try {
-            onChange(toChannel(apiSchemas.zChannelOut.parse(JSON.parse(data))));
+            handle(JSON.parse(data));
           } catch (error) {
             logger.warn('Ignored a malformed channel event', { error });
           }
+        };
+      return watchEvents(
+        createEventSource,
+        `${client.getConfig().baseUrl ?? ''}/api/v1/public/events`,
+        {
+          channels: tolerant((data) => {
+            onList(z.array(z.number()).parse(data));
+          }),
+          channel: tolerant((data) => {
+            onChange(toChannel(apiSchemas.zChannelOut.parse(data)));
+          }),
         },
-      ),
+      );
+    },
   };
 }

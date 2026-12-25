@@ -43,7 +43,10 @@ function eventStream(backend: MockBackend) {
       const send = (channel: ChannelOut): void => {
         controller.enqueue(encoder.encode(`event: channel\ndata: ${JSON.stringify(channel)}\n\n`));
       };
-      backend.channels().forEach(send);
+      const channels = backend.channels();
+      const ids = JSON.stringify(channels.map((channel) => channel.id));
+      controller.enqueue(encoder.encode(`event: channels\ndata: ${ids}\n\n`));
+      channels.forEach(send);
       unsubscribe = backend.listen(send);
     },
     cancel() {

@@ -8,6 +8,7 @@ from prometheus_client import REGISTRY
 
 from app.config import ScheduleSettings, Settings
 from app.container import jobs, open_container
+from app.services.channels import Channel
 from tests.api.helpers import radio_settings
 
 
@@ -74,3 +75,33 @@ async def test_production_needs_the_channel_list(settings: Settings, tmp_path: P
     with pytest.raises(FileNotFoundError):
         async with open_container(config):
             pass
+
+
+async def test_the_stored_channel_list_wins_over_the_default(
+    settings: Settings, tmp_path: Path
+) -> None:
+    config = radio_settings(settings, tmp_path)
+    generated = tmp_path / "playlists" / "channels.json"
+    channel = Channel(3, "three", "red", crossfade=True, tags=("x",))
+
+    async with open_container(config) as container:
+        assert [c["slug"] for c in json.loads(generated.read_text())["channels"]] == [
+            "traumprinz",
+            "yurets",
+        ]
+        await container.broadcast.apply_channels(1, [channel])
+    generated.unlink()
+
+    async with open_container(config) as container:
+        assert container.radio.channels == (channel,)
+    assert [c["slug"] for c in json.loads(generated.read_text())["channels"]] == ["three"]
+
+
+async def test_the_server_starts_when_the_files_cannot_be_written(
+    settings: Settings, tmp_path: Path
+) -> None:
+    config = radio_settings(settings, tmp_path)
+    (tmp_path / "playlists").write_text("a file, not a directory")
+
+    async with open_container(config) as container:
+        assert len(container.radio.channels) == 2

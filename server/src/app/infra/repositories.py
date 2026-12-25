@@ -2,18 +2,23 @@ import hashlib
 from collections.abc import Sequence
 from datetime import datetime
 from types import TracebackType
-from typing import Self, final
+from typing import Final, Self, final
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, select, update
+from pydantic import TypeAdapter
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.infra.db import SqlUnitOfWork
-from app.infra.models import AccountRow, AvatarRow, PlayRow, SavedTrackRow
+from app.infra.models import AccountRow, AvatarRow, ChannelListRow, PlayRow, SavedTrackRow
 from app.services.accounts import AVATAR_POSITIONS, Account, Avatar, SavedTrack
+from app.services.channels import Channel
 from app.services.radio import Play, TrackTags
+
+# The JSON columns hold service types as they are.
+CHANNELS: Final[TypeAdapter[tuple[Channel, ...]]] = TypeAdapter(tuple[Channel, ...])
 
 
 def to_play(row: PlayRow) -> Play:
@@ -246,8 +251,40 @@ class SqlAccountRepository:
 
 
 @final
+class SqlChannelListRepository:
+    """The channel list in Postgres; implements `ChannelListRepository`."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get(self) -> Sequence[Channel] | None:
+        """Return the stored list; None before the first one."""
+        stored = await self._session.scalar(select(ChannelListRow.channels))
+        return None if stored is None else CHANNELS.validate_python(stored)
+
+    async def replace(self, version: int, channels: Sequence[Channel]) -> bool:
+        """Store a list; False when the stored version is as high or higher."""
+        values = {
+            "version": version,
+            "channels": CHANNELS.dump_python(tuple(channels), mode="json"),
+            "received_at": func.now(),
+        }
+        statement = (
+            insert(ChannelListRow)
+            .values(id=1, **values)
+            .on_conflict_do_update(
+                index_elements=[ChannelListRow.id],
+                set_=values,
+                where=ChannelListRow.version < version,
+            )
+            .returning(ChannelListRow.id)
+        )
+        return await self._session.scalar(statement) is not None
+
+
+@final
 class SqlRepositories:
-    """One transaction with the repositories on its session; implements `AccountUnitOfWork`."""
+    """One transaction with the repositories on its session; implements the service units."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._unit = SqlUnitOfWork(sessions)
@@ -261,6 +298,11 @@ class SqlRepositories:
     def accounts(self) -> SqlAccountRepository:
         """Accounts of this transaction."""
         return SqlAccountRepository(self._unit.session)
+
+    @property
+    def channel_list(self) -> SqlChannelListRepository:
+        """The channel list of this transaction."""
+        return SqlChannelListRepository(self._unit.session)
 
     async def __aenter__(self) -> Self:
         await self._unit.__aenter__()

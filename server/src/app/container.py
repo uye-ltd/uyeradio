@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import final
 
+import structlog
+
 from app.config import Settings
 from app.core.metrics import (
     CHANNEL_LISTENERS,
@@ -22,12 +24,16 @@ from app.infra.db import Database
 from app.infra.icecast import IcecastStatus, open_icecast
 from app.infra.keycloak import open_keycloak
 from app.infra.playlists import Outcome, build_playlists
+from app.infra.playout import PlaylistsDirectory
 from app.infra.repositories import SqlRepositories
 from app.infra.scheduler import Job, Scheduler, utc_now
 from app.infra.signals import on_shutdown_signal
 from app.services.accounts import Accounts
+from app.services.broadcast import Broadcast
 from app.services.identity import IdentityVerifier
 from app.services.radio import Radio
+
+logger = structlog.get_logger()
 
 
 @final
@@ -38,6 +44,7 @@ class AppContainer:
     settings: Settings
     database: Database
     radio: Radio
+    broadcast: Broadcast
     accounts: Accounts
     covers: FileCoverStore
 
@@ -56,13 +63,19 @@ async def refresh_metrics(container: AppContainer) -> None:
     if container.icecast is not None:
         mounts = await container.icecast.mounts()
         ICECAST_UP.set(mounts is not None)
+
+        # Channels that are gone lose their values.
+        CHANNEL_UP.clear()
+        CHANNEL_LISTENERS.clear()
         for channel in radio.channels:
             CHANNEL_UP.labels(channel=channel.slug).set(channel.slug in (mounts or {}))
             CHANNEL_LISTENERS.labels(channel=channel.slug).set((mounts or {}).get(channel.slug, 0))
 
     if await container.database.check():
         now = datetime.now(UTC)
-        for state in await radio.states():
+        states = await radio.states()
+        CHANNEL_TRACK_AGE.clear()
+        for state in states:
             if state.plays:
                 age = (now - state.plays[0].started_at).total_seconds()
                 CHANNEL_TRACK_AGE.labels(channel=state.channel.slug).set(age)
@@ -78,9 +91,9 @@ def jobs(settings: Settings, radio: Radio) -> list[Job]:
     scheduled = [Job("cleanup", cleanup)]
     rules = settings.playlist_rules_file
     if rules is not None:
-        slugs = [channel.slug for channel in radio.channels]
 
         async def playlists() -> None:
+            slugs = [channel.slug for channel in radio.channels]
             outcomes: Mapping[str, Outcome] = dict.fromkeys(slugs, "failed")
             try:
                 outcomes = await asyncio.to_thread(
@@ -91,11 +104,20 @@ def jobs(settings: Settings, radio: Radio) -> list[Job]:
                     settings.playlists_dir,
                 )
             finally:
+                PLAYLIST_BUILT.clear()
                 for slug in outcomes.keys() & set(slugs):
                     PLAYLIST_BUILT.labels(channel=slug).set(outcomes[slug] != "failed")
 
         scheduled.append(Job("playlists", playlists))
     return scheduled
+
+
+async def update_playout(broadcast: Broadcast) -> None:
+    """Refresh what liquidsoap plays; after a failure it goes on with the files it has."""
+    try:
+        await broadcast.refresh()
+    except Exception:
+        logger.exception("playout_not_updated")
 
 
 async def cancel(task: asyncio.Task[None]) -> None:
@@ -122,6 +144,8 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
 
         covers = FileCoverStore(settings.data_dir / "covers")
         radio = Radio(channels, unit_of_work, MusicDirectory(settings.music_dir), covers)
+        broadcast = Broadcast(radio, unit_of_work, PlaylistsDirectory(settings.playlists_dir))
+        await update_playout(broadcast)
         accounts = Accounts(unit_of_work, AvatarLibrary(settings.data_dir / "avatars" / "library"))
 
         identities: IdentityVerifier | None = None
@@ -146,6 +170,7 @@ async def open_container(settings: Settings) -> AsyncIterator[AppContainer]:
                     settings=settings,
                     database=database,
                     radio=radio,
+                    broadcast=broadcast,
                     accounts=accounts,
                     covers=covers,
                     identities=identities,

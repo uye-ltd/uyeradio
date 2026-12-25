@@ -25,10 +25,10 @@ A push to `main` runs the checks, then builds and signs four images: `ghcr.io/uy
 
 | Service | Image user | Port | Volumes | Networks |
 | --- | --- | --- | --- | --- |
-| `uyeradio-server` | 10001 | 8020 | music (ro), playlists (rw), data at `/data`, channel list and rules (ro) | radio, `postgres-net`, `auth-net`, `gate-net`, `telemetry-net` |
+| `uyeradio-server` | 10001 | 8020 | music (ro), playlists (rw), data at `/data`, default channel list and rules (ro) | radio, `postgres-net`, `auth-net`, `gate-net`, `telemetry-net` |
 | `uyeradio-client` | root, drops to `nginx` | 80, published on loopback | none | radio, a non-internal network for the port |
 | `uyeradio-icecast` | 10001 | 8000 | none | radio |
-| `uyeradio-liquidsoap` | 10001 | none | music (ro), playlists (ro), channel list (ro) | radio |
+| `uyeradio-liquidsoap` | 10001 | none | music (ro), playlists (ro), default channel list (ro) | radio |
 
 "radio" is an internal network of the four containers. None of them needs a way out.
 
@@ -36,10 +36,10 @@ All run with a read-only root filesystem, a tmpfs on `/tmp`, `cap_drop: [ALL]` a
 
 | Volume | Path in the containers | Contents |
 | --- | --- | --- |
-| playlists | `/playlists` | Generated `<slug>.m3u8`; recreated by the generator |
+| playlists | `/playlists` | Generated `<slug>.m3u8` and `channels.json`; the server recreates them |
 | data | `/data` | `covers/` and the avatar library |
 | music | `/music` | The music, at the same path in both containers, readable by uid 10001 |
-| channel list | `/etc/uyeradio/channels.json` | A copy of [channels/channels.json](../channels/channels.json); the images do not contain it, so a change of the list has to reach infra-ansible too |
+| channel list | `/etc/uyeradio/channels.json` | A copy of [channels/channels.json](../channels/channels.json), which the images do not contain. The default list: once uyecast has sent one, changes of this file have no effect |
 | rules | the directory `/etc/uyeradio/rules` | `playlist-rules.json`, written by infra-ansible, see [Connect the music](#connect-the-music) |
 
 Named volumes get the right owner from the images when they are empty.

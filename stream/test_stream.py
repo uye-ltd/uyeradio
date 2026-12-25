@@ -425,6 +425,39 @@ def write_channels(target: Path) -> int:
     return len(channels)
 
 
+def check_channel_list(work: Path, base_url: str) -> None:
+    """Check that Liquidsoap follows the generated channel list and restarts itself only for it."""
+    generated = work / "playlists" / "channels.json"
+    channels = json.loads((work / "channels.json").read_text(encoding="utf-8"))["channels"]
+    before = set(mounts(base_url))
+
+    def restarts() -> int:
+        return run("docker", "logs", f"{RUN_ID}-liquidsoap").count("The channel list changed")
+
+    # Two checks of the file fit in between.
+    replace_file(generated, '{"channels": [')
+    time.sleep(12)
+    same = [channel | {"tags": ["new"]} for channel in reversed(channels)]
+    replace_file(generated, json.dumps({"channels": same}))
+    time.sleep(12)
+    check("channel list: an unusable list and new tags change nothing", restarts() == 0)
+
+    inspect = ("docker", "inspect", "--format={{.State.StartedAt}}", f"{RUN_ID}-liquidsoap")
+    started = run(*inspect)
+    kept = [channel for channel in channels if channel["slug"] != PLAIN_CHANNEL]
+    replace_file(
+        generated, json.dumps({"channels": [*kept, {"slug": "added", "crossfade": False}]})
+    )
+    expected = before - {PLAIN_CHANNEL} | {"added"}
+    wait_for("mounts of the new channel list", 45, lambda: set(mounts(base_url)) == expected)
+    passed("channel list: a channel is added and another removed")
+    check("channel list: the restart keeps the container", run(*inspect) == started)
+    capture(base_url, "added", 2, work / "added.mp3")
+    check_audio("added channel", work / "added.mp3")
+    time.sleep(6)
+    check("channel list: one restart is enough", restarts() == 1, restarts())
+
+
 def capture(base_url: str, channel: str, seconds: float, target: Path) -> float:
     """Record a mount and return how long the data after the initial burst took."""
     with urllib.request.urlopen(f"{base_url}/{channel}", timeout=5) as response:
@@ -804,6 +837,7 @@ def scenario(work: Path, receiver: Receiver) -> None:
     for image in ("icecast", "liquidsoap"):
         check_container(image)
     schedule.check_restart()
+    check_channel_list(work, base_url)
 
 
 def clean_up(work: Path, receiver: Receiver) -> None:

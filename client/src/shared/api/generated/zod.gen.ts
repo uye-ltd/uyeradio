@@ -147,7 +147,7 @@ export const zPublicCoverPath = z.object({
 export const zPublicCoverResponse = z.string();
 
 /**
- * `channel` events whose data is a ChannelOut object
+ * A `channels` event with the ids of all channels in order, then `channel` events whose data is a ChannelOut object
  */
 export const zPublicEventsResponse = z.string();
 

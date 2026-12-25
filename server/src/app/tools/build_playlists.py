@@ -3,7 +3,7 @@ from collections.abc import Sequence
 
 from app.config import load_settings
 from app.core.logging import configure_logging
-from app.infra.channels import load_channels
+from app.infra.channels import current_channels
 from app.infra.playlists import build_playlists
 
 
@@ -17,7 +17,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if rules is None:
         raise SystemExit("Set UYERADIO_PLAYLIST_RULES_FILE")
     try:
-        channels = load_channels(settings.channels_file, required=True)
+        channels = current_channels(settings.playlists_dir, settings.channels_file)
         outcomes = build_playlists(
             rules,
             [channel.slug for channel in channels],

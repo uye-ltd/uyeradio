@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import AsyncIterator
+import json
+from collections.abc import AsyncIterator, Sequence
 from typing import Annotated, Final
 
 from fastapi import APIRouter, Depends, Path
@@ -20,14 +21,21 @@ router = APIRouter(prefix="/public", tags=["public"])
 type RadioDep = Annotated[Radio, Depends(get_radio)]
 
 
+def list_event(states: Sequence[ChannelState]) -> str:
+    """Encode the ids of every channel, in order, as a server-sent event."""
+    ids = json.dumps([state.channel.id for state in states])
+    return f"event: channels\ndata: {ids}\n\n"
+
+
 def channel_event(state: ChannelState) -> str:
     """Encode a channel as a server-sent event."""
     return f"event: channel\ndata: {ChannelOut.of(state).model_dump_json()}\n\n"
 
 
 async def event_stream(radio: Radio) -> AsyncIterator[str]:
-    """Yield every channel, then each change, with a comment while nothing happens."""
+    """Yield the channel list, every channel, then each change; a comment while nothing happens."""
     async with radio.listen() as (states, subscription):
+        yield list_event(states)
         for state in states:
             yield channel_event(state)
         while True:
@@ -52,7 +60,10 @@ async def channels(radio: RadioDep) -> ChannelList:
     response_class=StreamingResponse,
     responses={
         200: {
-            "description": "`channel` events whose data is a ChannelOut object",
+            "description": (
+                "A `channels` event with the ids of all channels in order, then `channel` events"
+                " whose data is a ChannelOut object"
+            ),
             "content": {"text/event-stream": {"schema": {"type": "string"}}},
         }
     },

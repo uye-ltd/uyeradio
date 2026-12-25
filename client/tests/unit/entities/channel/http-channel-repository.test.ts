@@ -49,10 +49,13 @@ describe('HTTP channel repository', () => {
 
   it('passes on channel events and ignores malformed ones', () => {
     const { repository, sources, logger } = setup();
+    const onList = vi.fn();
     const onChange = vi.fn();
-    const stop = repository.watch(onChange);
+    const stop = repository.watch(onList, onChange);
     const channel = createMockBackend().channels()[0]!;
 
+    sources[0]!.emit('channels', '[1,2]');
+    sources[0]!.emit('channels', '["1"]');
     sources[0]!.emit('channel', JSON.stringify({ ...channel, current: null }));
     sources[0]!.emit('channel', '{');
 
@@ -60,14 +63,18 @@ describe('HTTP channel repository', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 1, current: null }),
     );
-    expect(logger.warn).toHaveBeenCalledOnce();
+    expect(onList).toHaveBeenCalledExactlyOnceWith([1, 2]);
+    expect(logger.warn).toHaveBeenCalledTimes(2);
     stop();
     expect(sources[0]!.closed).toBe(true);
   });
 
   it('replaces only a source closed for good, with backoff', () => {
     const { repository, sources } = setup();
-    const stop = repository.watch(() => undefined);
+    const stop = repository.watch(
+      () => undefined,
+      () => undefined,
+    );
 
     sources[0]!.fail({ forGood: false });
     vi.advanceTimersByTime(60_000);
@@ -108,6 +115,7 @@ describe('HTTP channel repository', () => {
     server.use(http.get(ORIGIN, () => HttpResponse.text('')));
 
     createHttpChannelRepository(createApiClient({ baseUrl: '' }), createNoopLogger()).watch(
+      () => undefined,
       () => undefined,
     )();
 

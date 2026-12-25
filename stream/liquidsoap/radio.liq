@@ -1,4 +1,4 @@
-# Streams every channel of channels.json to Icecast and reports track starts.
+# Streams every channel of the channel list to Icecast and reports track starts.
 # The contract is in docs/agents/streaming.md.
 
 settings.log.level := 3
@@ -26,7 +26,6 @@ icecast_password = required("UYERADIO_ICECAST_SOURCE_PASSWORD")
 webhook_url = environment.get(default="http://server:8020/internal/tracks", "UYERADIO_TRACK_WEBHOOK_URL")
 webhook_secret = required("UYERADIO_STREAM_SECRET")
 
-channels_file = "/etc/uyeradio/channels.json"
 playlists_dir = "/playlists"
 healthy_file = "/tmp/healthy"
 playlist_check_interval = 5.
@@ -52,6 +51,7 @@ end
 
 %include "tags.liq"
 %include "playlist.liq"
+%include "channels.liq"
 %include "fallback.liq"
 %include "schedule.liq"
 %include "webhook.liq"
@@ -95,8 +95,9 @@ def add_channel(channel) =
   mount.on_disconnect(synchronous=true, {connected := list.filter(fun (slug) -> slug != channel.slug, connected())})
 end
 
-let json.parse ({channels} : {channels: [{slug: string, crossfade: bool}]}) = file.contents(channels_file)
+channels = initial_channels()
 list.iter(add_channel, channels)
+restart_on_change(channels)
 
 # The image healthcheck expects this file to be recent.
 run_every(

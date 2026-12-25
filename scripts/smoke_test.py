@@ -148,7 +148,9 @@ class Site:
                 line = response.readline().decode()
                 if not line.startswith("data:"):
                     continue
-                channel: Channel = json.loads(line.removeprefix("data:"))
+                channel: Channel | list[int] = json.loads(line.removeprefix("data:"))
+                if isinstance(channel, list):  # the ids of all channels come first
+                    continue
                 current = channel["current"]
                 if channel["slug"] != SLUG or not isinstance(current, dict):
                     continue

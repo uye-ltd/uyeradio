@@ -1,4 +1,5 @@
 import asyncio
+import math
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
@@ -205,6 +206,17 @@ class Radio:
         """The channel list."""
         return tuple(self._channels.values())
 
+    def set_channels(self, channels: Sequence[Channel]) -> None:
+        """Replace the channel list and end the event streams, so that listeners get the new one."""
+        if tuple(channels) == self.channels:
+            return
+        self._channels = {channel.slug: channel for channel in channels}
+        self._heard = {
+            slug: moment for slug, moment in self._heard.items() if slug in self._channels
+        }
+        self._announced.clear()
+        self._events.disconnect()
+
     async def report(self, report: TrackReport) -> None:
         """Store a track that started, and tell the listeners unless they know it already."""
         channel = self._channels.get(report.channel)
@@ -295,7 +307,7 @@ class Radio:
         self._announced[state.channel.slug] = state
 
     def _on_air(self, slug: str) -> bool:
-        return self._clock() - self._heard[slug] < SILENCE_SECONDS
+        return self._clock() - self._heard.get(slug, -math.inf) < SILENCE_SECONDS
 
     async def _state(self, channel: Channel) -> ChannelState:
         async with self._unit_of_work() as uow:
