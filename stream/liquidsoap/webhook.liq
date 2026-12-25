@@ -28,7 +28,11 @@ def track_reporter(slug) =
 
   run_every(fast=false, label=label, 0.25, send)
 
-  # The fallback has no file and stops the reports.
+  def if_scheduled(value) =
+    value == "" ? null : null(value)
+  end
+
+  # The fallback and the noise have no file and stop the reports.
   def report_track(m) =
     report :=
       if
@@ -46,7 +50,9 @@ def track_reporter(slug) =
             artist=m["artist"],
             album=m["album"],
             year=m["year"],
-            label=m["comment"]
+            label=m["comment"],
+            airing_id=if_scheduled(m["airing_id"]),
+            track_key=if_scheduled(m["track_key"])
           }
         )
       end

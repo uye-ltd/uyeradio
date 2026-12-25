@@ -1,3 +1,8 @@
+# Shows the station name for sound that has no file.
+def untitled(s) =
+  metadata.map(insert_missing=true, fun (_) -> [("title", "uyeradio")], s)
+end
+
 # A quiet synthesized chord. It needs no file, so it is always available.
 def fallback_tone() =
   def voice(frequency, period) =
@@ -5,6 +10,10 @@ def fallback_tone() =
   end
 
   # `add` keeps the metadata of its first source only.
-  titled = metadata.map(insert_missing=true, fun (_) -> [("title", "uyeradio")], voice(110., 17.))
-  add(normalize=false, [titled, voice(164.81, 23.), voice(220., 29.), voice(277.18, 37.)])
+  add(normalize=false, [untitled(voice(110., 17.)), voice(164.81, 23.), voice(220., 29.), voice(277.18, 37.)])
+end
+
+# `noise` is full scale.
+def white_noise() =
+  untitled(amplify(0.05, noise()))
 end

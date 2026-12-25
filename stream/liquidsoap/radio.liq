@@ -2,6 +2,13 @@
 # The contract is in docs/agents/streaming.md.
 
 settings.log.level := 3
+
+# Webhook requests to a slow server must not delay the exact starts of the schedule.
+settings.scheduler.fast_queues := 2
+
+# A channel is about 50 sources, the default limit of this warning.
+settings.clock.leak_warning := 100
+
 settings.charset.encodings := ["UTF-8", "CP1251", "ISO-8859-1", "UTF-16"]
 
 # The native ID3 parser garbles UTF-16 comments, so FFmpeg wins where both read a tag.
@@ -24,6 +31,7 @@ playlists_dir = "/playlists"
 healthy_file = "/tmp/healthy"
 playlist_check_interval = 5.
 report_interval = 30.
+crossfade_time = 10.
 
 # Runs `f` repeatedly. An error is logged and does not stop the next run.
 def run_every(~fast=true, ~label, interval, f) =
@@ -38,9 +46,14 @@ def run_every(~fast=true, ~label, interval, f) =
   thread.run(fast=fast, every=interval, run)
 end
 
+def crossfade_tracks(tracks) =
+  crossfade(fade_out=5., fade_in=7., duration=crossfade_time, tracks)
+end
+
 %include "tags.liq"
 %include "playlist.liq"
 %include "fallback.liq"
+%include "schedule.liq"
 %include "webhook.liq"
 
 connected = ref([])
@@ -48,10 +61,17 @@ connected = ref([])
 def add_channel(channel) =
   tracks = metadata.map(clean_tags, watched_playlist(channel.slug))
 
-  tracks = channel.crossfade ? crossfade(fade_out=5., fade_in=7., duration=10., tracks) : tracks
+  tracks = channel.crossfade ? crossfade_tracks(tracks) : tracks
+
+  scheduled = schedule(channel.slug, overlap=channel.crossfade ? crossfade_time : 0.)
+  filler = source.available(white_noise(), scheduled.in_airing)
 
   # Not track sensitive: music returns as soon as a playable track appears.
-  radio = fallback(id="#{channel.slug}.switch", track_sensitive=false, [tracks, fallback_tone()])
+  unscheduled = fallback(id="#{channel.slug}.unscheduled", track_sensitive=false, [filler, tracks, fallback_tone()])
+  radio =
+    fallback(
+      id="#{channel.slug}.switch", track_sensitive=false, [scheduled.tracks, amplify(scheduled.fade, unscheduled)]
+    )
 
   # After the crossfade, so a track starts when its fade-in becomes audible.
   radio.on_track(synchronous=true, track_reporter(channel.slug))

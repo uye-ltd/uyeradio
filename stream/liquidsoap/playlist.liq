@@ -11,16 +11,20 @@ def read_playlist(playlist_path) =
   end
 end
 
+# Changes when the file is replaced, appears or disappears.
+def file_version(name) =
+  file.exists(name) ? (file.mtime(name), file.size(name)) : (0., 0)
+end
+
 # Plays the playlist of a channel, shuffled anew each round. The file is polled because
 # `reload_mode="watch"` needs an existing file and inotify events, and stops after ten failed loads.
 def watched_playlist(slug) =
   playlist_path = "#{playlists_dir}/#{slug}.m3u8"
-  version = fun () -> file.exists(playlist_path) ? (file.mtime(playlist_path), file.size(playlist_path)) : (0., 0)
-  loaded = ref(version())
+  loaded = ref(file_version(playlist_path))
   tracks = playlist.list(id="#{slug}.playlist", mode="randomize", read_playlist(playlist_path))
 
   def check() =
-    current = version()
+    current = file_version(playlist_path)
     if
       current != loaded()
     then

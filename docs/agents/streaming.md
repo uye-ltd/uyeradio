@@ -11,6 +11,7 @@ The boundary between `stream/`, `server/` and `client/`. Change all sides in one
 | Icecast mount | `/<slug>` on port 8000 of the container |
 | Public stream URL | `/stream/<slug>` (nginx removes `/stream`) |
 | Playlist | `<playlists dir>/<slug>.m3u8`, UTF-8, one absolute path per line |
+| Schedule | `<playlists dir>/<slug>.schedule.json`, optional, see [Schedule](#schedule) |
 | Music | the same path (`/music`, read-only) in the `server` and `liquidsoap` containers |
 | Playlists | `/playlists`; writable for `server`, read-only for `liquidsoap` |
 | Format | MP3, 320 kbit/s, 44.1 kHz, stereo |
@@ -18,6 +19,31 @@ The boundary between `stream/`, `server/` and `client/`. Change all sides in one
 Liquidsoap checks each playlist every 5 seconds and reloads it when the file changes; the current track plays to its end. Lines that do not start with `/` are ignored. Each round is shuffled anew. With no playable track (missing or empty playlist, broken files) the channel plays the bundled fallback, a synthesized chord, and reports nothing. Music returns as soon as a playable track appears.
 
 Channels with `crossfade` mix the last 10 seconds of a track with the start of the next one (fade-out 5 s, fade-in 7 s).
+
+## Schedule
+
+`<slug>.schedule.json` holds the airings of a channel, planned in uyecast. Without the file the channel plays only its playlist. Replace it atomically; it is checked every 5 seconds. An invalid file is logged and the last valid schedule stays; after a restart there is none until the file is valid.
+
+```json
+{"airings": [{
+  "id": "uuid", "start": 1767225600.0, "end": 1767232800.0, "hard": true,
+  "tracks": [{"key": "spotify:abc", "path": "/music/a/b.flac", "duration": 372.0, "play": null, "title": "", "artist": ""}]
+}]}
+```
+
+Times are Unix seconds. Airings are ordered and do not overlap; `id` is unique. `duration` is the length of the file in seconds. `play` ends a track earlier, null plays it to its end. `title` and `artist` replace the tags of the file. Tracks whose `path` does not start with `/` and airings without tracks are ignored.
+
+A channel plays the first source that has something: the schedule, white noise during an airing, the playlist, the fallback.
+
+- A hard airing starts at its exact time. The sound before it fades out for 3 seconds. On a channel with crossfade the track on air is mixed with it instead: the new track starts at that time with its 7-second fade-in. Only when no further track was going to follow does the end of the track on air fade out there too.
+- A soft airing starts after the track on air. After noise or the playlist it starts at its exact time.
+- When the list of an airing ends early, noise plays until the next airing. A track that a hard airing would cut in its first 3 seconds (10 with crossfade) is not started, so there is noise too. With crossfade every transition also shortens the list by 10 seconds.
+- The playlist resumes where the schedule interrupted it.
+- An airing in which no file plays leaves its time to the playlist. Single broken files are skipped.
+- The next track is prepared up to 30 seconds ahead. A later change replaces it, except in the last 2 seconds of a track. An airing must not change from one minute before its start.
+- After a restart the airing goes on from where its track lengths say it is. If it had started late, that skips a little.
+
+An exact start depends on the clock of the host and on Liquidsoap keeping up: it shares one CPU core among all channels.
 
 ## Track webhook
 
@@ -33,11 +59,12 @@ Channels with `crossfade` mix the last 10 seconds of a track with the start of t
   "channel": "traumprinz",
   "path": "/music/a/b.flac",
   "started_at": 1767225600.0,
-  "title": "", "artist": "", "album": "", "year": "", "label": ""
+  "title": "", "artist": "", "album": "", "year": "", "label": "",
+  "airing_id": null, "track_key": null
 }
 ```
 
-`started_at` is Unix time in seconds and does not change between repeats: `(channel, started_at, path)` identifies a play. With crossfade, a track starts when its fade-in begins, 10 seconds before the previous track ends. Text fields are UTF-8 strings, empty when the tag is missing. `year` is the four-digit year of the `year` or `date` tag. `label` comes from the `comment` tag, as in the original.
+`started_at` is Unix time in seconds and does not change between repeats: `(channel, started_at, path)` identifies a play. With crossfade, a track starts when its fade-in begins, 10 seconds before the previous track ends. Text fields are UTF-8 strings, empty when the tag is missing. `year` is the four-digit year of the `year` or `date` tag. `label` comes from the `comment` tag, as in the original. `airing_id` and `track_key` are the `id` and `key` from the schedule, null for the playlist; `server` ignores them so far. Noise is not reported.
 
 CP1251 text in ID3 frames that declare ISO-8859-1 is restored: a text field with three or more accented letters in a row counts as CP1251.
 
@@ -57,7 +84,7 @@ Liquidsoap reads `/etc/uyeradio/channels.json`, `/music` and `/playlists`. Resta
 
 `GET http://icecast:8000/status-json.xsl` needs no password and returns `icestats.source`: one object per live mount with `listenurl` and `listeners`. The key is missing without mounts and holds an object instead of a list for a single mount. The client nginx must proxy only `/stream/<slug>`: the status page and `/admin/` stay internal.
 
-`stream/test_stream.py` tests both images together (Docker, ffmpeg, Python 3.14+; about 75 seconds). `scripts/demo-music.sh` generates demo tracks and playlists.
+`stream/test_stream.py` tests both images together (Docker, ffmpeg, Python 3.14+; about 105 seconds). `scripts/demo-music.sh` generates demo tracks and playlists.
 
 ## Public API
 
