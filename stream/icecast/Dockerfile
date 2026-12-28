@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Dependabot updates the pinned digest.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.description="Icecast for uyeradio" \
       org.opencontainers.image.licenses="MIT"
 # The digest pins the Alpine release; its repository drops old package versions, so a pin would break builds.
