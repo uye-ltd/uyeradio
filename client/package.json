@@ -36,9 +36,9 @@
     "check": "pnpm fmt:check && pnpm typecheck && pnpm lint && pnpm lint:css && pnpm lint:arch && pnpm lint:dead && pnpm api:check && pnpm test"
   },
   "dependencies": {
-    "@base-ui/react": "^1.8.0",
-    "@tanstack/react-query": "^5.104.1",
-    "@tanstack/react-router": "^1.170.41",
+    "@base-ui/react": "^1.10.0",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.172.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "web-vitals": "^6.2.2",
